@@ -90,3 +90,39 @@ uv run python scripts/build_data_dictionary.py   # about 2 minutes (reads the ca
 - You can answer section 4 aloud.
 - The recording is done and you know which steps you skipped.
 - You are comfortable that all week 2 scores will use the full holdout with a time-ordered split, and that the date summary file gives the time for it.
+
+## 10. Mock interview results (10-11 Dec 2026)
+
+AI interviewer, typed answers. Ratings 1 to 5, pass mark 4. "First" is the first try, "Final" is after hints. The session stopped before the full set of questions.
+
+| Question | First | Final |
+|---|---|---|
+| Q1: 1.2 million rows, 0.6% positives (full answer) | 2 | 3 |
+| Q2: report scores on the 10% sampled data? | 3 | 4 |
+| Q2 follow-up: why precision drops, and the rule | 3 | 4 |
+| Q3: why are most cells empty? | 3 | 4 |
+| Q4: is 99.4% accuracy good? | 4 | 4 |
+| Q1 step: goal and cost of errors | did not know | 4 |
+| Q1 step: data and label checks | 2 | 2 (not retried in own words) |
+| Q1 step: metric | did not know | 4 |
+| Q1 step: monitoring | 3 | 4 |
+| Q1 step: baseline | 3 | 3 |
+
+### 3 weakest topics and what to reread
+
+| Topic | Gap | Reread |
+|---|---|---|
+| Baselines | Named no-learning rivals, not a simple learned model (for example logistic regression on per-station summaries) | [plan.md](plan.md), week 2, "Project" |
+| Data and label checks | How `Response` is decided, label count (6,879, 0.581%), rows with no data | [data_description.md](data_description.md), [profile_numeric.md](profile_numeric.md) |
+| Validation by time | The last full answer did not mention a time-ordered split | [leakage_risks.md](leakage_risks.md), risk 3 |
+
+### Frame steps I tend to skip
+
+The first answer covered only sampling. By the end the weak steps were **baseline**, **improve** (not covered yet), and the detail in **validation** (all unsampled data, later in time) and **deploy** (how often parts are scored).
+
+### Not tested yet
+
+- File and feature naming (L, S, F, D).
+- What the date values are.
+- Why `Id` must not be used.
+- Leakage: only 1 of at least 3 questions done (sampling before the split).
