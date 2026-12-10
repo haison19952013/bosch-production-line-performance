@@ -24,6 +24,7 @@
 7. [Interview self-test](#7-interview-self-test)
 8. [Datasets](#8-datasets)
 9. [Target companies](#9-target-companies)
+10. [Optional investigations](#10-optional-investigations)
 
 ---
 
@@ -580,3 +581,41 @@ Start applying in week 12, 2 to 3 roles a week. Add roles, links, dates and next
 | Hypmotion | Drones, autonomous flight |
 
 Move only when the experience delta is clear: a role that gives you real data, production deployment and measurable impact, with remote work from HCMC and benefits that offset losing your current insurance. Do not resign without an offer.
+
+---
+
+## 10. Optional investigations
+
+Added 10 Dec 2026 in this copy only; add it to the sheet too. These take no hours from the P0 weeks. Do one only when you have spare time, and cap each at the time-box below. They are not part of the 192 planned hours and not part of any checkpoint.
+
+### Kumo Tabular (NVIDIA) on the Bosch problem
+
+- **Source:** https://docs.nvidia.com/sdgm/structured-data-models/models/kumo-tabular
+- **What the page says it is:** a pretrained in-context model for classification and regression on one table. It needs no training, tuning or feature engineering: you give it labeled context rows and unlabeled query rows plus a target column, and it returns class probabilities. It handles numeric and categorical features and missing values. Weights are public on Hugging Face (OpenMDW-1.1), and it can run through a library or a container. It was pretrained only on synthetic tables.
+- **Question:** is it suitable for Bosch production line failure prediction, either as a competitor to XGBoost or as a cheap baseline?
+- **Why it is not a P0 topic:** the plan's "Do not learn now" list excludes new deep architectures. Treat this as a comparison against your own XGBoost, not as a new skill. It also needs a working XGBoost result first.
+- **When:** after week 8 (Project 1 done, so you have a time-ordered holdout and a baseline to beat). Earliest after Checkpoint 1.
+- **Time-box:** 3 hours to a go or no-go. Write the conclusion in `PROGRESS.md`.
+
+**Questions to answer from the docs (the page's limits against this data):**
+
+| Page says | Bosch has | Question |
+|---|---|---|
+| Context up to 60,000 rows | 1.18 million training parts, 6,879 failures | Which 60,000 rows? A 60,000-row random context holds only about 350 failures at 0.58%. Does a downsampled context (like the 5.5% sample) change the probabilities, and can they be corrected? |
+| Up to 100 columns | 968 numeric, 2,140 categorical, 1,156 date features | Which 100 columns? Needs feature selection or engineered features (counts per station, timing), chosen on the training split only. |
+| Pretrained only on synthetic tables | Real, sparse, anonymized data, mostly empty | Does it cope with 80% to 99% missing cells? |
+| Accuracy may degrade when query and context rows come from different distributions | A time-ordered split by design | How much does it degrade on a later holdout? |
+| Single table only | Separate numeric, categorical and date tables joined on `Id` | Fine once joined, but check the join size. |
+| No mention of class imbalance | 0.58% failures | Are probabilities usable for PR-AUC, MCC and a chosen threshold? Calibration needs a check. |
+| No GPU requirement stated | Poor network, local machine | Do the weights fit, and is a GPU needed? The page points to a GPU Sizing Guide and a blog post with benchmarks. Check the download size before starting (see Network rules). |
+
+**Method (if you go ahead):**
+
+1. Build the 100-column feature set from the training split only, and a context of up to 60,000 training parts.
+2. Score the same time-ordered holdout used for XGBoost, on unsampled data.
+3. Compare PR-AUC, MCC at a threshold chosen on validation, recall at a fixed alert rate and calibration, with bootstrap intervals.
+4. Record cost: wall time, hardware, download size.
+
+**Done when:** the PROGRESS.md note says go or no-go, with numbers against XGBoost on the same holdout, and the limits above are answered one by one.
+
+**Honest limit:** one competition dataset with anonymized features tells you little about other problems. Report it that way, and do not put it on the CV unless it holds up on the time-ordered holdout.
