@@ -21,6 +21,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 - Built the data dictionary (`scripts/build_data_dictionary.py`): [docs/data_dictionary.md](docs/data_dictionary.md) by line and station and [docs/data_dictionary.csv](docs/data_dictionary.csv), one row per feature (4,264 features, 52 stations). Counts match the paper. The `D(n)`/`F(n-1)` pairing holds for 1,124 of 1,156 date columns, not all. Statistics are label-free on purpose (leakage risk 1).
 - Converted `train_date.csv` to Parquet (837 MB). `scripts/check_date.py` writes `data/parquet/train_date_summary.parquet` (per part: first and last timestamp, timestamp count) and checks: `Id` is not in production order (Spearman 0.002), so risk 4 is guarded and splits must use timestamps; 582 parts (0.05%) have no numeric measurement and no timestamp at all; median time on the line is 3.70 units.
 - Completed the data dictionary with exact fill rates for all 4,264 features (numeric 18.9%, categorical 2.7%, date 17.8%). Categorical fill is counted straight from the CSV, without converting that file. `summarize` rounds null percentage to 0.01%, so the script uses exact counts instead. Paired numeric and date columns have identical fill rates (366 of 366).
+- Added section 10 "Optional investigations" to `docs/plan.md`: a time-boxed (3 h) look at NVIDIA Kumo Tabular as a Bosch candidate or baseline, after week 8. Not in the sheet yet.
 - Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions
