@@ -12,6 +12,9 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 
 ### 2026-12-10
 - Created uv project (Python 3.12) and Claude project files.
+- Converted `train_numeric.csv` (2.1 GB) to Parquet (219 MB) with `scripts/convert_to_parquet.py`.
+- Profiled it (`scripts/profile_numeric.py`, report in [docs/profile_numeric.md](docs/profile_numeric.md)): 1,183,747 parts, 6,879 failures (0.581%), 968 numeric features, 18.92% of cells non-null.
+- Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions
 
