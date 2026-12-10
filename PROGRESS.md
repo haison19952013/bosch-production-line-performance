@@ -17,6 +17,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 - Wrote [docs/data_description.md](docs/data_description.md) from the arXiv paper and NYC blog (the Kaggle page is not fetchable), checked against the CSV headers. Found two source errors: the blog's "5% numeric populated" (real: 18.92%) and the paper's train row count.
 - Added the official Kaggle description text (pasted by the user) to the data description as source `[K]`.
 - Built the working dataset `data/parquet/train_numeric_sample10.parquet` (`scripts/make_sample.py`): 124,213 rows = all 6,879 failures + 117,334 passes (9.97% of passes), failure rate 5.54%. The full `train_numeric.parquet` is the untouched evaluation copy.
+- Wrote the leakage-risk list [docs/leakage_risks.md](docs/leakage_risks.md): 10 risks, each with where it bites here, a guard and a status. Risks 4 (`Id` order) and 6 (path features that exist because of failure) need the date file to verify.
 - Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions
