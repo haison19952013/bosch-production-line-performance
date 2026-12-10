@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+mlruns/
+data/
+*.parquet
+*.zip
+.claude/settings.local.json
+docs/plan.md
