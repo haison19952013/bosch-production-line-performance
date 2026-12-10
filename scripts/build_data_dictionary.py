@@ -67,7 +67,10 @@ def main() -> None:
             s = stats.loc[col]
             row.update(
                 fill_rate=round(1 - float(s["null_percentage"]) / 100, 5),
-                min=s["min"], max=s["max"], mean=s["avg"], std=s["std"],
+                min=s["min"],
+                max=s["max"],
+                mean=s["avg"],
+                std=s["std"],
             )
         rows.append(row)
     d = pd.DataFrame(rows).sort_values(["line", "station", "number", "type"])

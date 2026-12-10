@@ -57,7 +57,9 @@ The date features give a timestamp for when each measurement was taken **[K]**. 
 
 - **Range and unit [P]:** 0 to about 1718, in steps of 0.01. The authors estimate 0.01 is about 6 minutes, so 1 week is about 16.75 units and the data spans about 102 weeks. This is an estimate, not documented.
 - **Per part [B]:** most non-null timestamps in a row take only about three distinct values, so a part's time on the line (max minus min) is a compact feature. The paper finds this time difference to be among the most important features **[P]**.
-- **Why it matters:** the dates give a production order, which is what the time-ordered split needs. `Id` is **not** confirmed to follow production order; check against the date file in week 3 to 6.
+- **Why it matters:** the dates give a production order, which is what the time-ordered split needs. `Id` does **not** follow production order **[V]**: Spearman correlation between `Id` and a part's first timestamp is 0.002, and the mean first timestamp is about 840 to 857 in every Id decile. Define time from the timestamps, never from `Id`.
+- **Time on the line [V]:** the gap between a part's first and last timestamp has a median of 3.70 units. First timestamps run from 0.00 to 1716.54.
+- **Parts with no data [V]:** 582 parts (0.05%) have no numeric measurement and no timestamp at all. Two of them fail (0.34%).
 
 ## Things the sources suggest to check
 

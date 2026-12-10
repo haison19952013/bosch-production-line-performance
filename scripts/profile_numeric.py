@@ -32,7 +32,7 @@ def main() -> None:
     cols = [r[0] for r in con.sql(f"describe select * from '{SRC}'").fetchall()]
     feats = [c for c in cols if c not in ("Id", "Response")]
     counts = con.execute(
-        f"select {','.join(f'count(\"{c}\")' for c in feats)} from '{SRC}'"
+        f"select {','.join(f'count("{c}")' for c in feats)} from '{SRC}'"
     ).fetchall()[0]
     share = pd.Series([v / n for v in counts], index=feats)
 
@@ -104,7 +104,7 @@ def main() -> None:
         "",
         "## Failure rate by Id decile",
         "",
-        "Id order is not confirmed to be production order; check against the date file.",
+        "Id order is not production order (checked against the date file), so no time trend.",
         "",
         md_table(decile.assign(rate=decile.rate.map("{:.3%}".format))),
         "",
