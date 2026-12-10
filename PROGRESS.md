@@ -16,10 +16,12 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 - Profiled it (`scripts/profile_numeric.py`, report in [docs/profile_numeric.md](docs/profile_numeric.md)): 1,183,747 parts, 6,879 failures (0.581%), 968 numeric features, 18.92% of cells non-null.
 - Wrote [docs/data_description.md](docs/data_description.md) from the arXiv paper and NYC blog (the Kaggle page is not fetchable), checked against the CSV headers. Found two source errors: the blog's "5% numeric populated" (real: 18.92%) and the paper's train row count.
 - Added the official Kaggle description text (pasted by the user) to the data description as source `[K]`.
+- Built the working dataset `data/parquet/train_numeric_sample10.parquet` (`scripts/make_sample.py`): 124,213 rows = all 6,879 failures + 117,334 passes (9.97% of passes), failure rate 5.54%. The full `train_numeric.parquet` is the untouched evaluation copy.
 - Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions
 
 Format: date, decision, reason, outcome.
 
+- 2026-12-10: Sampling rule: keep every failed part, keep a passed part if `hash(Id + 20261210) % 100 < 10`. Reason: fast iteration; hashing on Id is reproducible and independent of row order. Limits: the sample has 5.54% failures, so probabilities are inflated and metrics on it are not valid; only the training side of a time-ordered split may be drawn from it, and all reported scores come from the full unsampled holdout.
 - 2026-12-10: Python 3.12 pinned. Reason: Python 3.14 lacks reliable wheels for xgboost, lightgbm and shap.
