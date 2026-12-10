@@ -48,7 +48,8 @@ Sizes: each training table is about 2.1 to 2.9 GB uncompressed **[V]**, and most
 Parts take different routes through the line, so most cells are empty because the part never reached that station **[B]**, not because a sensor failed. This matters for features: "was measured at all" is informative, which is why the plan builds counts of non-null measurements and the path code.
 
 - Numeric file: 18.92% of cells are non-null, 227 of 968 columns are filled in under 1% of parts, and a part has 183 measurements on average **[V]**. (The blog's "about 5% populated" for numeric does not match the data.)
-- Categorical about 1% and date about 7% populated **[B]**. Not yet checked.
+- Categorical: 2.7% of cells populated on average per feature, with 163 of 2,140 columns completely empty in train and 1,827 under 1% **[V]**. Date: 17.8% populated, 286 of 1,156 columns under 1% **[V]**. (The blog's "about 1% and about 7%" does not match the data either.)
+- Each numeric column has exactly the same fill rate as its paired date column, in all 366 pairs **[V]**: a timestamp exists exactly when the measurement does.
 - About 4,700 to 7,150 distinct routes through the line; the sources differ **[B][P]**. Not yet checked.
 
 ## Dates
