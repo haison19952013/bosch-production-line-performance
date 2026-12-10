@@ -1,6 +1,6 @@
 # Progress
 
-Plan: [docs/plan.md](docs/plan.md). Plan start 2026-10-26 (week 1). Update the sheet for hours and ratings; use this file for what was done and why.
+Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted from 2026-10-26, all weeks shifted by 45 days, week 24 starts 2027-05-20). Update the sheet for hours and ratings; use this file for what was done and why.
 
 ## Status
 

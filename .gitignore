@@ -9,4 +9,3 @@ data/
 *.parquet
 *.zip
 .claude/settings.local.json
-docs/plan.md
