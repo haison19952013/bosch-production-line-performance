@@ -30,10 +30,16 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 
 ## Layout
 
-- `src/bosch/`: package code (feature pipeline, splits, metrics). One command should rebuild the feature table from Parquet.
-- `notebooks/`: profiling and experiments. Keep logic in the package and import it.
+- `src/`: reusable code (feature pipeline, splits, metrics), installed into the venv so notebooks and scripts import it as `from src.<module> import ...`. One command should rebuild the feature table from Parquet.
+- `scripts/`: one-time scripts (e.g. `convert_to_parquet.py`). Run as `uv run python scripts/<name>.py`. Move anything reused into `src/`.
+- `notebooks/`: profiling and experiments. Keep logic in `src/` and import it.
 - `tests/`: pytest, including leakage guards and metric tests, small fixtures only.
 - `docs/`: plan and write-ups (metric rationale, validation report, model card, case study).
+
+## Git workflow
+
+- One branch per task (e.g. `feat/profile-numeric`). When the task is done, merge into `main` with `git merge --no-ff`, then delete the branch.
+- Commit and push only when asked.
 
 ## Conventions
 
