@@ -19,6 +19,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 - Built the working dataset `data/parquet/train_numeric_sample10.parquet` (`scripts/make_sample.py`): 124,213 rows = all 6,879 failures + 117,334 passes (9.97% of passes), failure rate 5.54%. The full `train_numeric.parquet` is the untouched evaluation copy.
 - Wrote the leakage-risk list [docs/leakage_risks.md](docs/leakage_risks.md): 10 risks, each with where it bites here, a guard and a status. Risks 4 (`Id` order) and 6 (path features that exist because of failure) need the date file to verify.
 - Built the data dictionary (`scripts/build_data_dictionary.py`): [docs/data_dictionary.md](docs/data_dictionary.md) by line and station and [docs/data_dictionary.csv](docs/data_dictionary.csv), one row per feature (4,264 features, 52 stations). Counts match the paper. The `D(n)`/`F(n-1)` pairing holds for 1,124 of 1,156 date columns, not all. Statistics are label-free on purpose (leakage risk 1).
+- Converted `train_date.csv` to Parquet (837 MB). `scripts/check_date.py` writes `data/parquet/train_date_summary.parquet` (per part: first and last timestamp, timestamp count) and checks: `Id` is not in production order (Spearman 0.002), so risk 4 is guarded and splits must use timestamps; 582 parts (0.05%) have no numeric measurement and no timestamp at all; median time on the line is 3.70 units.
 - Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions

@@ -12,7 +12,7 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 | 1 | Columns chosen on all the data | Feature selection | Select inside the training split only | 3, 6 | open |
 | 2 | Sampling before the split | The 10% working dataset | Score only on the full unsampled holdout | 2 | open |
 | 3 | Time information mixed across the split | Random or stratified CV | Time-ordered split | 6 | open |
-| 4 | `Id` or row order used as a signal | Any feature or split based on `Id` | Check `Id` against the date file; never use `Id` as a feature | 3 | to verify |
+| 4 | `Id` or row order used as a signal | Any feature or split based on `Id` | Check `Id` against the date file; never use `Id` as a feature | 3 | guarded (Id checked) |
 | 5 | Features built from neighbouring parts | Rolling or "previous parts" features | Use only parts earlier in time, from the training side | 5 | open |
 | 6 | Path or station features that exist because of the failure | Station visit flags, path code | Check failure rate by station and path; ablate | 5 | to verify |
 | 7 | Preprocessing fitted on all data | Imputation, scaling, encoding, binning | Fit inside the training split only | 3 | open |
@@ -40,9 +40,9 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 
 ## 4. `Id` or row order used as a signal
 
-**How it happens here:** the data may be ordered by `Id` in a way that correlates with production time or with failures. A model or a split that uses `Id` or row position would learn that order. We have not confirmed whether `Id` follows production order. The failure rate is flat across Id deciles (0.53% to 0.62%), but that does not settle it.
+**How it happens here:** the data may be ordered by `Id` in a way that correlates with production time or with failures. A model or a split that uses `Id` or row position would learn that order. Checked against the date file: `Id` does **not** follow production time (Spearman correlation with each part's first timestamp is 0.002, and the mean first timestamp is flat across Id deciles). So `Id` carries no time signal, and an `Id`-based split would be a random split in disguise, which is the mixing described in risk 3.
 
-**Guard:** never use `Id` as a feature. Compare `Id` against the first timestamp from the date file; define splits from timestamps, not `Id`.
+**Guard:** never use `Id` as a feature, and never split by `Id` or row order. Define splits from timestamps (`t_min` per part, from `scripts/check_date.py`).
 
 ## 5. Features built from neighbouring parts
 
