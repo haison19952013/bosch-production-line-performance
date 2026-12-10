@@ -18,6 +18,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 - Added the official Kaggle description text (pasted by the user) to the data description as source `[K]`.
 - Built the working dataset `data/parquet/train_numeric_sample10.parquet` (`scripts/make_sample.py`): 124,213 rows = all 6,879 failures + 117,334 passes (9.97% of passes), failure rate 5.54%. The full `train_numeric.parquet` is the untouched evaluation copy.
 - Wrote the leakage-risk list [docs/leakage_risks.md](docs/leakage_risks.md): 10 risks, each with where it bites here, a guard and a status. Risks 4 (`Id` order) and 6 (path features that exist because of failure) need the date file to verify.
+- Built the data dictionary (`scripts/build_data_dictionary.py`): [docs/data_dictionary.md](docs/data_dictionary.md) by line and station and [docs/data_dictionary.csv](docs/data_dictionary.csv), one row per feature (4,264 features, 52 stations). Counts match the paper. The `D(n)`/`F(n-1)` pairing holds for 1,124 of 1,156 date columns, not all. Statistics are label-free on purpose (leakage risk 1).
 - Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions
