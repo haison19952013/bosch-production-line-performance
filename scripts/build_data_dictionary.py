@@ -19,6 +19,8 @@ import pandas as pd
 from src.my_dirs import DOCS, PARQUET, raw_csv
 
 NUMERIC = (PARQUET / "train_numeric.parquet").as_posix()
+DATE = (PARQUET / "train_date.parquet").as_posix()
+TYPES = ("numeric", "categorical", "date")
 NAME = re.compile(r"L(\d+)_S(\d+)_([FD])(\d+)$")
 
 
@@ -26,6 +28,15 @@ def header(con: duckdb.DuckDBPyConnection, name: str) -> list[str]:
     path = raw_csv(name).as_posix()
     rel = con.sql(f"select * from read_csv('{path}', header=true, sample_size=1) limit 0")
     return [c for c in rel.columns if c != "Id"]
+
+
+def exact_fill(con: duckdb.DuckDBPyConnection, source: str, cols: list[str]) -> dict[str, float]:
+    """Exact share of non-null cells per column. (`summarize` rounds to 0.01%, so avoid it.)"""
+    n = con.execute(f"select count(*) from {source}").fetchall()[0][0]
+    counts = con.execute(
+        f"select {','.join(f'count("{c}")' for c in cols)} from {source}"
+    ).fetchall()[0]
+    return {c: round(v / n, 6) for c, v in zip(cols, counts, strict=True)}
 
 
 def md_table(df: pd.DataFrame) -> str:
@@ -44,6 +55,16 @@ def main() -> None:
 
     stats = con.sql(f"summarize select * exclude (Id, Response) from '{NUMERIC}'").df()
     stats = stats.set_index("column_name")
+    date_stats = con.sql(f"summarize select * exclude (Id) from '{DATE}'").df()
+    date_stats = date_stats.set_index("column_name")
+    cat_csv = (
+        f"read_csv('{raw_csv('train_categorical').as_posix()}', header=true, all_varchar=true)"
+    )
+    fill = (
+        exact_fill(con, f"'{NUMERIC}'", numeric)
+        | exact_fill(con, f"'{DATE}'", dates)
+        | exact_fill(con, cat_csv, categorical)
+    )
 
     rows = []
     typed = (
@@ -63,15 +84,10 @@ def main() -> None:
             partner = f"L{line}_S{station}_D{num + 1}"
             row["paired"] = partner if partner in date_cols else ""
             row["paired_type"] = "date" if partner in date_cols else ""
-        if typ == "numeric":
-            s = stats.loc[col]
-            row.update(
-                fill_rate=round(1 - float(s["null_percentage"]) / 100, 5),
-                min=s["min"],
-                max=s["max"],
-                mean=s["avg"],
-                std=s["std"],
-            )
+        if typ in ("numeric", "date"):
+            s = (stats if typ == "numeric" else date_stats).loc[col]
+            row.update(min=s["min"], max=s["max"], mean=s["avg"], std=s["std"])
+        row["fill_rate"] = fill[col]
         rows.append(row)
     d = pd.DataFrame(rows).sort_values(["line", "station", "number", "type"])
     d.to_csv(DOCS / "data_dictionary.csv", index=False)
@@ -87,10 +103,12 @@ def main() -> None:
         .reindex(columns=["numeric", "categorical", "date"], fill_value=0)
         .reset_index()
     )
-    fill = d[d.type == "numeric"].groupby(["line", "station"]).fill_rate.mean()
-    st["numeric_fill"] = st.apply(
-        lambda r: f"{fill.get((r.line, r.station), float('nan')):.1%}" if r.numeric else "", axis=1
-    )
+    for typ in ("numeric", "categorical", "date"):
+        fill = d[d.type == typ].groupby(["line", "station"]).fill_rate.mean()
+        st[f"{typ}_fill"] = [
+            f"{fill[(r.line, r.station)]:.1%}" if (r.line, r.station) in fill.index else ""
+            for r in st.itertuples()
+        ]
     unpaired = d[(d.type == "date") & (d.paired_type == "none")]
 
     text = [
@@ -108,8 +126,11 @@ def main() -> None:
         f"- Date columns whose paired `F(n-1)` is not in the numeric or categorical file: "
         f"{len(unpaired)} of {sum(d.type == 'date')}. The Kaggle pairing rule (`D(n)` is the "
         "time of `F(n-1)`) therefore holds for most date columns but not all.",
-        "- Fill rate is the share of training parts with a value, from `train_numeric.parquet`. "
-        "Categorical and date fill rates need those files converted first.",
+        "- Fill rate is the share of training parts with a value, over all 1,183,747 parts. "
+        "The `*_fill` columns below are the mean fill rate of that type's features at the station.",
+        "- Overall fill rate: "
+        + ", ".join(f"{t} {d[d.type == t].fill_rate.mean():.1%}" for t in TYPES)
+        + " (mean over features).",
         "",
         "## CSV columns",
         "",
@@ -120,7 +141,8 @@ def main() -> None:
         "| line, station, number | Parsed from the name |",
         "| paired | The matching date column (for F) or measurement column (for D) |",
         "| paired_type | Type of the paired column; `none` if it does not exist |",
-        "| fill_rate, min, max, mean, std | Numeric features only, over all training parts |",
+        "| fill_rate | Share of training parts with a value, all feature types |",
+        "| min, max, mean, std | Numeric and date features only |",
         "",
         "## By line and station",
         "",

@@ -1,0 +1,92 @@
+# Week 1 review
+
+Use this to check week 1 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 1 in [plan.md](plan.md).
+
+## 1. The "done when" sentence
+
+> The training set has **1,183,747 parts**, **6,879 failures (0.581%)**, and **18.9% of numeric cells are non-null**.
+
+The leakage list needs at least 5 items. It has 10.
+
+## 2. Deliverables
+
+| Plan deliverable | Where | Check |
+|---|---|---|
+| Parquet dataset | `data/parquet/train_numeric.parquet` (219 MB), `train_date.parquet` (837 MB). Built by [convert_to_parquet.py](../scripts/convert_to_parquet.py). Git-ignored. | Row counts match the CSVs |
+| Sampling rule | [PROGRESS.md](../PROGRESS.md) decisions; [make_sample.py](../scripts/make_sample.py); `train_numeric_sample10.parquet` | Can you state the rule and its limit? (section 4, Q5) |
+| Data dictionary by line and station | [data_dictionary.md](data_dictionary.md), [data_dictionary.csv](data_dictionary.csv). Built by [build_data_dictionary.py](../scripts/build_data_dictionary.py). | 4,264 features, 52 stations |
+| Profiling notebook | [profile_numeric.md](profile_numeric.md), from [profile_numeric.py](../scripts/profile_numeric.py). A script and report instead of a notebook, by choice. | |
+| Leakage-risk list | [leakage_risks.md](leakage_risks.md) | 10 risks with guards and status |
+| Interview recording | **Not done. Yours to do.** | Section 5 |
+
+Also written: [data_description.md](data_description.md) (challenge and files), and [check_date.py](../scripts/check_date.py) (timestamp summary and two checks).
+
+## 3. Key numbers
+
+| Fact | Value | Source |
+|---|---|---|
+| Training parts | 1,183,747, all `Id` unique | profile |
+| Failures | 6,879 (0.581%) | profile |
+| Features | 968 numeric, 2,140 categorical, 1,156 date | dictionary |
+| Lines and stations | 4 lines, 52 stations (50 in the numeric file) | dictionary |
+| Numeric cells non-null | 18.92% (categorical 2.7%, date 17.8%) | profile, dictionary |
+| Measurements per part | mean 183, median 190, range 0 to 327 | profile |
+| Numeric columns under 1% filled | 227 of 968 | profile |
+| Categorical columns completely empty | 163 of 2,140 | dictionary |
+| Parts with no numeric and no timestamp | 582 (0.05%) | check_date |
+| Median time on the line | 3.70 timestamp units | check_date |
+| Working dataset | 124,213 rows: 6,879 failures + 117,334 passes (9.97%); failure rate 5.54% | make_sample |
+| Accuracy of predicting "pass" for all | about 99.4% | 1 - 0.581% |
+
+## 4. Be able to explain, without notes
+
+1. **Why is accuracy a bad metric here?** Predicting all passes scores 99.4% and catches no failure. PR-AUC, MCC and recall at an alert rate describe rare-event performance. Always state prevalence.
+2. **What do `L3_S36_F3939` and `L3_S36_D3940` mean?** Line 3, station 36, feature 3939 (a value); the D column is a timestamp. A date column is usually the time of the feature numbered one less. This holds for 1,124 of 1,156 date columns, not all. The numbers are only IDs.
+3. **Why is most of the data empty?** A part visits only some stations, so cells for the others are empty. Missingness describes the route and is informative. A timestamp exists exactly when its measurement does (366 of 366 pairs).
+4. **What are the date values?** Timestamps on an anonymized scale, 0 to about 1,716 in this data. The paper estimates 0.01 is about 6 minutes, so a week is about 16.75 units. That is an estimate, not documented.
+5. **How was the working dataset built and what is it good for?** Keep every failure and a passed part if `hash(Id + 20261210) % 100 < 10`. It is for fast iteration only. Its failure rate is 5.54%, so probabilities are inflated and scores on it are not valid. Scores come from the full unsampled holdout.
+6. **Why does `Id` matter?** `Id` is not in production order (Spearman 0.002 with the first timestamp). Do not use it as a feature or split by it. Define time from timestamps.
+7. **Give 4 leakage risks and a guard for each.** Columns chosen on all the data (select inside train); sampling before the split (score on the full holdout); time mixed across the split (time-ordered split); preprocessing fitted on all data (fit on train only). Also: features from neighbouring parts, station features that exist because of the failure, threshold and hyperparameters tuned on test.
+8. **Why DuckDB and Parquet?** The CSV is 2 to 3 GB and about 9 GB as floats in pandas. DuckDB streams it, and Parquet with zstd made the files 5 to 10 times smaller and reads only the needed columns.
+
+## 5. Interview prompt to record
+
+"You have 1.2 million rows and 0.6% positives. What would you do?" Record about 3 minutes and listen back. Check against the plan's frame:
+
+clarify the goal and the cost of errors; check data and labels; baseline; metric; validation; improve; deploy; monitor.
+
+Note which steps you skipped. Anchors you can use from this week: the all-pass accuracy of 99.4%, a time-ordered split because neighbouring parts share information, and evaluating on unsampled data.
+
+## 6. Corrections found in outside sources
+
+Worth knowing so you do not repeat them:
+
+- The NYC blog says about 5% of numeric, 1% of categorical and 7% of date cells are populated. The data says 18.9%, 2.7% and 17.8%.
+- The arXiv paper says 1,184,687 training parts. The file has 1,183,747.
+- Sources give 51 or 52 stations and between about 4,700 and 7,150 routes. We found 52 stations in the date file. Routes are not counted yet.
+- The pairing rule `D(n)` = time of `F(n-1)` has 32 exceptions.
+
+## 7. Open items and caveats
+
+- The interview recording (section 5).
+- Plan materials not ticked yet: scikit-learn precision/recall and `matthews_corrcoef` docs, the Kaggle data page (read through your pasted text), the arXiv paper and the NYC blog (summarised, not read in full), the Scania fallback (not needed).
+- Not yet checked: number of distinct routes; station 32 and 31 failure rates from the paper; failure rate by line (sources disagree). These need label-using analysis, so do them on the training split only.
+- No `src` code or tests yet beyond [my_dirs.py](../src/my_dirs.py). Tests start when feature code exists.
+- Time logged in the Google Sheet is yours to update. This repo does not track hours.
+
+## 8. Rebuild from scratch
+
+```
+uv sync
+uv run python scripts/convert_to_parquet.py train_numeric train_date
+uv run python scripts/profile_numeric.py
+uv run python scripts/make_sample.py
+uv run python scripts/check_date.py
+uv run python scripts/build_data_dictionary.py   # about 2 minutes (reads the categorical CSV)
+```
+
+## 9. Ready for week 2 if
+
+- You can answer section 4 aloud.
+- The recording is done and you know which steps you skipped.
+- You are comfortable that all week 2 scores will use the full holdout with a time-ordered split, and that the date summary file gives the time for it.
