@@ -6,7 +6,7 @@ Only 0.58% of Bosch parts fail (6,879 of 1,183,747). A metric is useful here onl
 
 | Metric | Question it answers | How we use it |
 |---|---|---|
-| **PR-AUC** | How well does the model rank failures above passes? | Compare models within one split. Read it against the prevalence, which is what a random scorer gets. |
+| **PR-AUC** | As we work down the ranked list to catch more failures, how many of the flagged parts are real failures? | Compare models within one split. Read it against the prevalence, which is what a random scorer gets. |
 | **MCC** at a chosen threshold | If we must flag parts yes or no, how good is the decision overall? | Threshold chosen on validation, MCC reported on test. Bosch's own competition used MCC. |
 | **Recall at a fixed alert rate** | If we can inspect only the top 1% or 5% of parts, how many failures do we catch? | Matches a real inspection capacity. Depends less on the failure rate. |
 | **Expected cost** | Is flagging cheaper than not flagging? | Cost of a false alarm against a missed failure. Illustrative costs: 10 and 500 (from the Scania challenge). Bosch publishes none. |
