@@ -24,6 +24,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 - Added section 10 "Optional investigations" to `docs/plan.md`: a time-boxed (3 h) look at NVIDIA Kumo Tabular as a Bosch candidate or baseline, after week 8. Not in the sheet yet.
 - Week 2: added `src/metrics.py` (thin helpers over sklearn: best threshold by MCC or cost, cost, recall and precision at an alert rate) and `src/splits.py` + `scripts/make_split.py` (time-ordered split, `data/parquet/split.parquet`). Tests in `tests/` (13 pass).
 - Split result: train 709,906 parts / 5,185 failures (0.730%), valid 236,643 / 728 (0.308%), test 236,616 / 964 (0.407%), excluded 582 / 2. **The failure rate is not stable over time**: in 20 equal-size time bins it ranges from 0.23% to 1.04%, with no monotone trend. So PR-AUC and precision are not comparable across splits (prevalence differs), and a threshold tuned on valid meets a different base rate on test. Report prevalence next to every metric; check calibration and recall at an alert rate, which depend less on the base rate.
+- Built per-part, per-station counts of non-null numeric measurements (`scripts/make_station_counts.py` -> `data/parquet/station_counts.parquet`, 50 stations + total; mean total 183.1, matches the profile). Label-free, so no leakage by itself.
 - Gotcha: a single DuckDB query summing 968 null checks crashes silently; count per-part non-nulls in pyarrow batches.
 
 ## Decisions
