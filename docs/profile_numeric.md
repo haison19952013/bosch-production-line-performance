@@ -87,7 +87,7 @@ Fullest: `L3_S37_F3944` (94.65%), `L3_S37_F3946` (94.65%), `L3_S37_F3948` (94.65
 
 ## Failure rate by Id decile
 
-Id order is not production order (checked against the date file: Spearman 0.002), so this table shows no time trend.
+Id order is not production order (checked against the date file), so no time trend.
 
 | id_decile | parts | failures | rate |
 | --- | --- | --- | --- |

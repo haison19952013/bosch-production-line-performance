@@ -12,15 +12,10 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 from src.my_dirs import DOCS, PARQUET
+from src.reporting import md_table
 
 SRC = (PARQUET / "train_numeric.parquet").as_posix()
 OUT = DOCS / "profile_numeric.md"
-
-
-def md_table(df: pd.DataFrame) -> str:
-    rows = [list(df.columns), ["---"] * len(df.columns)]
-    rows += [[str(v) for v in r] for r in df.itertuples(index=False)]
-    return "\n".join("| " + " | ".join(r) + " |" for r in rows)
 
 
 def main() -> None:

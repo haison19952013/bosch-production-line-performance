@@ -17,6 +17,7 @@ import duckdb
 import pandas as pd
 
 from src.my_dirs import DOCS, PARQUET, raw_csv
+from src.reporting import md_table
 
 NUMERIC = (PARQUET / "train_numeric.parquet").as_posix()
 DATE = (PARQUET / "train_date.parquet").as_posix()
@@ -37,12 +38,6 @@ def exact_fill(con: duckdb.DuckDBPyConnection, source: str, cols: list[str]) -> 
         f"select {','.join(f'count("{c}")' for c in cols)} from {source}"
     ).fetchall()[0]
     return {c: round(v / n, 6) for c, v in zip(cols, counts, strict=True)}
-
-
-def md_table(df: pd.DataFrame) -> str:
-    rows = [list(df.columns), ["---"] * len(df.columns)]
-    rows += [[str(v) for v in r] for r in df.itertuples(index=False)]
-    return "\n".join("| " + " | ".join(r) + " |" for r in rows)
 
 
 def main() -> None:
