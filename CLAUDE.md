@@ -32,6 +32,7 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 
 - `src/`: reusable code (feature pipeline, splits, metrics), installed into the venv so notebooks and scripts import it as `from src.<module> import ...`. One command should rebuild the feature table from Parquet.
 - `scripts/`: one-time scripts (e.g. `convert_to_parquet.py`). Run as `uv run python scripts/<name>.py`. Move anything reused into `src/`.
+- `exercises/`: hands-on learning guides (markdown only, no solutions) by topic: `duckdb/`, `metrics/`, `xgboost/`. The learner's own code goes in `exercises/<topic>/work/`. See `exercises/README.md` for how to write a new one; every snippet and number in a guide must have been run by its author.
 - `notebooks/`: profiling and experiments. Keep logic in `src/` and import it.
 - `tests/`: pytest, including leakage guards and metric tests, small fixtures only.
 - `docs/`: plan and write-ups (metric rationale, validation report, model card, case study).
