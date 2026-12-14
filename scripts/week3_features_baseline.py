@@ -5,7 +5,7 @@ Training = 10% working sample restricted to the TRAIN split. Scoring = full vali
 Imputation (median) and scaling are fitted on train only. Thresholds come from valid.
 Old scores are read from baseline_scores.parquet so every model sees the same holdout.
 
-Writes docs/week3_station_features.md and data/parquet/week3_scores.parquet.
+Writes docs/results/week3_station_features.md and data/parquet/week3_scores.parquet.
 
 Usage: uv run python scripts/week3_features_baseline.py
 """
@@ -19,7 +19,7 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 from src.metrics import best_cost_threshold, best_mcc_threshold, cost_at, recall_at_rate
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 
 COST_FP, COST_FN, SEEDS = 10, 500, (0,)
@@ -89,7 +89,7 @@ def main() -> None:
         "week 2 (valid prevalence 0.308%, test 0.407%).",
         "",
         "- Columns: 702 of 968 numeric columns kept by a rule fitted on train only "
-        "(at least 1% filled, not constant; `docs/selected_columns.csv`).",
+        "(at least 1% filled, not constant; `docs/data/selected_columns.csv`).",
         "- Features: 50 per-station counts (+ total) plus either raw mean, min, max per station "
         "(147 columns; mixes units) or z-score mean, min, max and a count of |z| > 3 values "
         "(196 columns; each column standardized with train mean and std). Logistic: raw sets "
@@ -101,7 +101,7 @@ def main() -> None:
         "",
         "Costs: 10 per false alarm, 500 per miss (Scania, an assumption). Thresholds from valid.",
     ]
-    (DOCS / "week3_station_features.md").write_text("\n".join(text), encoding="utf-8")
+    (RESULTS / "week3_station_features.md").write_text("\n".join(text), encoding="utf-8")
 
 
 if __name__ == "__main__":

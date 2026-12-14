@@ -1,6 +1,6 @@
 # Week 1 review
 
-Use this to check week 1 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 1 in [plan.md](plan.md).
+Use this to check week 1 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 1 in [plan.md](../plan.md).
 
 ## 1. The "done when" sentence
 
@@ -12,14 +12,14 @@ The leakage list needs at least 5 items. It has 10.
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Parquet dataset | `data/parquet/train_numeric.parquet` (219 MB), `train_date.parquet` (837 MB). Built by [convert_to_parquet.py](../scripts/convert_to_parquet.py). Git-ignored. | Row counts match the CSVs |
-| Sampling rule | [PROGRESS.md](../PROGRESS.md) decisions; [make_sample.py](../scripts/make_sample.py); `train_numeric_sample10.parquet` | Can you state the rule and its limit? (section 4, Q5) |
-| Data dictionary by line and station | [data_dictionary.md](data_dictionary.md), [data_dictionary.csv](data_dictionary.csv). Built by [build_data_dictionary.py](../scripts/build_data_dictionary.py). | 4,264 features, 52 stations |
-| Profiling notebook | [profile_numeric.md](profile_numeric.md), from [profile_numeric.py](../scripts/profile_numeric.py). A script and report instead of a notebook, by choice. | |
-| Leakage-risk list | [leakage_risks.md](leakage_risks.md) | 10 risks with guards and status |
+| Parquet dataset | `data/parquet/train_numeric.parquet` (219 MB), `train_date.parquet` (837 MB). Built by [convert_to_parquet.py](../../scripts/convert_to_parquet.py). Git-ignored. | Row counts match the CSVs |
+| Sampling rule | [PROGRESS.md](../../PROGRESS.md) decisions; [make_sample.py](../../scripts/make_sample.py); `train_numeric_sample10.parquet` | Can you state the rule and its limit? (section 4, Q5) |
+| Data dictionary by line and station | [data_dictionary.md](../data/data_dictionary.md), [data_dictionary.csv](../data/data_dictionary.csv). Built by [build_data_dictionary.py](../../scripts/build_data_dictionary.py). | 4,264 features, 52 stations |
+| Profiling notebook | [profile_numeric.md](../data/profile_numeric.md), from [profile_numeric.py](../../scripts/profile_numeric.py). A script and report instead of a notebook, by choice. | |
+| Leakage-risk list | [leakage_risks.md](../data/leakage_risks.md) | 10 risks with guards and status |
 | Interview recording | **Not done. Yours to do.** | Section 5 |
 
-Also written: [data_description.md](data_description.md) (challenge and files), and [check_date.py](../scripts/check_date.py) (timestamp summary and two checks).
+Also written: [data_description.md](../data/data_description.md) (challenge and files), and [check_date.py](../../scripts/check_date.py) (timestamp summary and two checks).
 
 ## 3. Key numbers
 
@@ -71,7 +71,7 @@ Worth knowing so you do not repeat them:
 - The interview recording (section 5).
 - Plan materials not ticked yet: scikit-learn precision/recall and `matthews_corrcoef` docs, the Kaggle data page (read through your pasted text), the arXiv paper and the NYC blog (summarised, not read in full), the Scania fallback (not needed).
 - Not yet checked: number of distinct routes; station 32 and 31 failure rates from the paper; failure rate by line (sources disagree). These need label-using analysis, so do them on the training split only.
-- No `src` code or tests yet beyond [my_dirs.py](../src/my_dirs.py). Tests start when feature code exists.
+- No `src` code or tests yet beyond [my_dirs.py](../../src/my_dirs.py). Tests start when feature code exists.
 - Time logged in the Google Sheet is yours to update. This repo does not track hours.
 
 ## 8. Rebuild from scratch
@@ -112,9 +112,9 @@ AI interviewer, typed answers. Ratings 1 to 5, pass mark 4. "First" is the first
 
 | Topic | Gap | Reread |
 |---|---|---|
-| Baselines | Named no-learning rivals, not a simple learned model (for example logistic regression on per-station summaries) | [plan.md](plan.md), week 2, "Project" |
-| Data and label checks | How `Response` is decided, label count (6,879, 0.581%), rows with no data | [data_description.md](data_description.md), [profile_numeric.md](profile_numeric.md) |
-| Validation by time | The last full answer did not mention a time-ordered split | [leakage_risks.md](leakage_risks.md), risk 3 |
+| Baselines | Named no-learning rivals, not a simple learned model (for example logistic regression on per-station summaries) | [plan.md](../plan.md), week 2, "Project" |
+| Data and label checks | How `Response` is decided, label count (6,879, 0.581%), rows with no data | [data_description.md](../data/data_description.md), [profile_numeric.md](../data/profile_numeric.md) |
+| Validation by time | The last full answer did not mention a time-ordered split | [leakage_risks.md](../data/leakage_risks.md), risk 3 |
 
 ### Frame steps I tend to skip
 

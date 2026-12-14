@@ -1,10 +1,10 @@
 """Does the route found on train (visits L3_S32, skips L3_S33) hold on valid?
 
 Flag = visits L3_S32 and has no measurement at L3_S33. The rule comes from the train split
-(docs/route_analysis.md). This script compares train and valid. Test is NOT used.
+(docs/results/route_analysis.md). This script compares train and valid. Test is NOT used.
 Also: how much do the models rank outside the flagged group, where most failures remain?
 
-Writes docs/route_flag_check.md.
+Writes docs/results/route_flag_check.md.
 
 Usage: uv run python scripts/route_flag_check.py
 """
@@ -12,7 +12,7 @@ Usage: uv run python scripts/route_flag_check.py
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 
 
@@ -82,7 +82,7 @@ def main() -> None:
         "",
         md_table(t3),
     ]
-    (DOCS / "route_flag_check.md").write_text("\n".join(text), encoding="utf-8")
+    (RESULTS / "route_flag_check.md").write_text("\n".join(text), encoding="utf-8")
 
 
 if __name__ == "__main__":

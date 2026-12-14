@@ -5,7 +5,7 @@ Training = 10% working sample restricted to the TRAIN split. Scoring = full vali
 Median imputation and scaling are fitted on train only. Thresholds come from valid.
 Earlier scores are read from week3_scores.parquet so every model sees the same holdout.
 
-Writes docs/week3_date_features.md and data/parquet/week3_date_scores.parquet.
+Writes docs/results/week3_date_features.md and data/parquet/week3_date_scores.parquet.
 
 Usage: uv run python scripts/week3_date_baseline.py
 """
@@ -18,7 +18,7 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 from src.evaluation import holdout_table
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 
 SEED = 0
@@ -79,7 +79,7 @@ def main() -> None:
         "",
         md_table(imp.rename("importance").round(4).rename_axis("feature").reset_index()),
     ]
-    (DOCS / "week3_date_features.md").write_text("\n".join(text), encoding="utf-8")
+    (RESULTS / "week3_date_features.md").write_text("\n".join(text), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 2. For the top station(s): failure rate by number of measurements, and visit vs skip across
    six equal-sized time bins of the train split (is the gap stable over time?).
 
-Writes docs/route_analysis.md. Descriptive only: features are anonymized, no causes claimed.
+Writes docs/results/route_analysis.md. Descriptive only: features are anonymized, no causes claimed.
 
 Usage: uv run python scripts/route_analysis.py
 """
@@ -13,7 +13,7 @@ Usage: uv run python scripts/route_analysis.py
 import numpy as np
 import pandas as pd
 
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 
 MIN_PARTS = 2000
@@ -112,7 +112,7 @@ def main() -> None:
         "",
         md_table(t4),
     ]
-    (DOCS / "route_analysis.md").write_text("\n".join(text), encoding="utf-8")
+    (RESULTS / "route_analysis.md").write_text("\n".join(text), encoding="utf-8")
 
 
 if __name__ == "__main__":

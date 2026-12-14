@@ -1,7 +1,7 @@
 """Choose numeric feature columns using the TRAIN split only.
 
 Rule (decided on train, applied everywhere): keep a column if it is non-null for at least
-`MIN_FILL` of train parts and is not constant in train. Writes docs/selected_columns.csv
+`MIN_FILL` of train parts and is not constant in train. Writes docs/data/selected_columns.csv
 (one row per numeric column with train fill, min, max, mean, std and keep flag). No labels are used.
 
 Usage: uv run python scripts/select_columns.py
@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import DOCS_DATA, PARQUET
 from src.splits import TRAIN
 
 MIN_FILL = 0.01
@@ -53,7 +53,7 @@ def main() -> None:
     )
     out["constant"] = (out.train_min == out.train_max) & (out.train_fill > 0)
     out["keep"] = (out.train_fill >= MIN_FILL) & ~out.constant
-    out.to_csv(DOCS / "selected_columns.csv", index=False)
+    out.to_csv(DOCS_DATA / "selected_columns.csv", index=False)
     print(f"train parts: {n:,}")
     print(f"columns: {len(out)}, kept: {out.keep.sum()}")
     print(

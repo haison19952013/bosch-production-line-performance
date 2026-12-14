@@ -1,22 +1,22 @@
 # Week 2 review
 
-Use this to check week 2 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 2 in [plan.md](plan.md).
+Use this to check week 2 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 2 in [plan.md](../plan.md).
 
 ## 1. The "done when" check
 
-- The rationale explains why PR-AUC, MCC and recall at an alert rate fit this problem: [metric_rationale.md](metric_rationale.md).
-- The table shows three models on the same unsampled holdout: [baselines.md](baselines.md).
+- The rationale explains why PR-AUC, MCC and recall at an alert rate fit this problem: [metric_rationale.md](../metric_rationale.md).
+- The table shows three models on the same unsampled holdout: [baselines.md](../results/baselines.md).
 
 ## 2. Deliverables
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Baseline notebook | [baselines.md](baselines.md), from [baselines.py](../scripts/baselines.py). A script and report instead of a notebook, by choice. | Three models, same valid and test splits |
-| One-page metric rationale | [metric_rationale.md](metric_rationale.md) | Can you explain each row of its table? |
-| Synthetic prevalence experiment (practice) | [prevalence_experiment.md](prevalence_experiment.md), [figure](figures/prevalence_experiment.png), [script](../scripts/prevalence_experiment.py) | Which metrics move? |
+| Baseline notebook | [baselines.md](../results/baselines.md), from [baselines.py](../../scripts/baselines.py). A script and report instead of a notebook, by choice. | Three models, same valid and test splits |
+| One-page metric rationale | [metric_rationale.md](../metric_rationale.md) | Can you explain each row of its table? |
+| Synthetic prevalence experiment (practice) | [prevalence_experiment.md](../results/prevalence_experiment.md), [figure](../results/figures/prevalence_experiment.png), [script](../../scripts/prevalence_experiment.py) | Which metrics move? |
 | Interview answer on accuracy | **Not done. Yours to do.** | Section 5 |
 
-Supporting code: [src/metrics.py](../src/metrics.py) (thin helpers over sklearn), [src/splits.py](../src/splits.py) and [make_split.py](../scripts/make_split.py) (time-ordered split), [make_station_counts.py](../scripts/make_station_counts.py), [tests/](../tests) (13 tests).
+Supporting code: [src/metrics.py](../../src/metrics.py) (thin helpers over sklearn), [src/splits.py](../../src/splits.py) and [make_split.py](../../scripts/make_split.py) (time-ordered split), [make_station_counts.py](../../scripts/make_station_counts.py), [tests/](../../tests) (13 tests).
 
 ## 3. Key numbers
 
