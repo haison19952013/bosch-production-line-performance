@@ -31,24 +31,32 @@ def main() -> None:
     train_ids = sample[d.split.reindex(sample).eq("train").to_numpy()].to_numpy()
     counts = pd.read_parquet(PARQUET / "station_counts.parquet").set_index("Id")
     summ = pd.read_parquet(PARQUET / "station_features.parquet").set_index("Id")
-    both = counts.join(summ)
+    zsum = pd.read_parquet(PARQUET / "station_features_z.parquet").set_index("Id")
     old = pd.read_parquet(PARQUET / "baseline_scores.parquet")
     ho = old[old.split.isin(["valid", "test"])]
     y = d.Response
 
     scores = {"logistic: counts (wk2)": ho.logistic, "xgboost: all 968 raw (wk2)": ho.xgboost}
     ytr = y.loc[train_ids]
-    lr = make_pipeline(
-        SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(max_iter=3000)
-    )
-    lr.fit(both.loc[train_ids], ytr)
-    scores["logistic: counts + summaries"] = pd.Series(
-        lr.predict_proba(both.loc[ho.index])[:, 1], index=ho.index
-    )
-    for seed in SEEDS:
-        m = XGBClassifier(random_state=seed).fit(both.loc[train_ids], ytr)
-        scores["xgboost: counts + summaries"] = pd.Series(
-            m.predict_proba(both.loc[ho.index])[:, 1], index=ho.index
+    # (label, features, logistic imputer). A z-score of 0 is the train average, so an empty
+    # z summary is filled with 0; raw summaries have no natural value, so the median is used.
+    sets = [
+        ("counts + raw summaries", counts.join(summ), SimpleImputer(strategy="median")),
+        (
+            "counts + z summaries",
+            counts.join(zsum),
+            SimpleImputer(strategy="constant", fill_value=0),
+        ),
+    ]
+    for label, feats, imputer in sets:
+        lr = make_pipeline(imputer, StandardScaler(), LogisticRegression(max_iter=3000))
+        lr.fit(feats.loc[train_ids], ytr)
+        scores[f"logistic: {label}"] = pd.Series(
+            lr.predict_proba(feats.loc[ho.index])[:, 1], index=ho.index
+        )
+        m = XGBClassifier(random_state=SEEDS[0]).fit(feats.loc[train_ids], ytr)
+        scores[f"xgboost: {label}"] = pd.Series(
+            m.predict_proba(feats.loc[ho.index])[:, 1], index=ho.index
         )
     pd.DataFrame(scores).join(ho[["Response", "split"]]).to_parquet(
         PARQUET / "week3_scores.parquet"
@@ -82,8 +90,10 @@ def main() -> None:
         "",
         "- Columns: 702 of 968 numeric columns kept by a rule fitted on train only "
         "(at least 1% filled, not constant; `docs/selected_columns.csv`).",
-        "- Features: 50 per-station counts (+ total) and mean, min, max per station "
-        "(49 stations, 147 columns). Median imputation and scaling fitted on train.",
+        "- Features: 50 per-station counts (+ total) plus either raw mean, min, max per station "
+        "(147 columns; mixes units) or z-score mean, min, max and a count of |z| > 3 values "
+        "(196 columns; each column standardized with train mean and std). Logistic: raw sets "
+        "median-imputed, z sets filled with 0; scaling fitted on train.",
         f"- Training: {len(train_ids):,} parts of the 10% working sample inside the train split. "
         "XGBoost uses defaults (no subsampling, so seeds 0, 1, 2 gave identical scores).",
         "",
