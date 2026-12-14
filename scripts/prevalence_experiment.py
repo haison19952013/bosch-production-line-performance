@@ -6,7 +6,7 @@ logistic regression is fitted at each prevalence; ROC-AUC, PR-AUC, MCC and accur
 measured on a separate test set. The MCC threshold is chosen on a validation set.
 Three seeds per prevalence.
 
-Writes docs/prevalence_experiment.md and docs/figures/prevalence_experiment.png.
+Writes docs/results/prevalence_experiment.md and docs/results/figures/prevalence_experiment.png.
 
 Usage: uv run python scripts/prevalence_experiment.py
 """
@@ -21,15 +21,15 @@ from sklearn.linear_model import LogisticRegression  # noqa: E402
 from sklearn.metrics import average_precision_score, matthews_corrcoef, roc_auc_score  # noqa: E402
 
 from src.metrics import best_mcc_threshold  # noqa: E402
-from src.my_dirs import DOCS  # noqa: E402
+from src.my_dirs import RESULTS  # noqa: E402
 from src.reporting import md_table  # noqa: E402
 
 PREVALENCES = [0.5, 0.2, 0.05, 0.02, 0.006]
 SEEDS = [0, 1, 2]
 N = 200_000  # per set (train, valid, test): 0.6% still leaves about 1,200 positives in test
 D, SHIFT = 10, 0.5
-FIG = DOCS / "figures" / "prevalence_experiment.png"
-REPORT = DOCS / "prevalence_experiment.md"
+FIG = RESULTS / "figures" / "prevalence_experiment.png"
+REPORT = RESULTS / "prevalence_experiment.md"
 
 # Palette slots 1 to 3 of the reference palette (light); validated all-pairs.
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"

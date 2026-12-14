@@ -16,11 +16,11 @@ Always next to them: the **prevalence** of the split, the **confusion matrix** a
 ## Why not accuracy or ROC-AUC
 
 - **Accuracy.** Predicting "pass" for every part is right 99.4% of the time and catches nothing. In the synthetic experiment at 0.6% prevalence, the threshold with the best MCC has accuracy 0.991, below that all-pass 0.994. Higher accuracy means a worse model here.
-- **ROC-AUC.** With the same model and the same signal, ROC-AUC stayed at 0.868 whether failures were 50% or 0.6% of the data, while PR-AUC fell from 0.867 to 0.092 and MCC from 0.57 to 0.15 ([prevalence_experiment.md](prevalence_experiment.md)). ROC-AUC counts false alarms as a share of the huge number of passes, so it hides the workload that false alarms create.
+- **ROC-AUC.** With the same model and the same signal, ROC-AUC stayed at 0.868 whether failures were 50% or 0.6% of the data, while PR-AUC fell from 0.867 to 0.092 and MCC from 0.57 to 0.15 ([prevalence_experiment.md](results/prevalence_experiment.md)). ROC-AUC counts false alarms as a share of the huge number of passes, so it hides the workload that false alarms create.
 
 ## What the Bosch baselines show
 
-From [baselines.md](baselines.md), all models scored on the same unsampled test split (prevalence 0.407%):
+From [baselines.md](results/baselines.md), all models scored on the same unsampled test split (prevalence 0.407%):
 
 - PR-AUC: logistic 0.0166 and default XGBoost 0.0120, against 0.0041 for the majority model. That is about 4 times better than random, which a bare "0.017" would hide.
 - Inspecting the top 1% of parts catches about 11.6% of failures (logistic). That is a concrete number a process engineer can use.

@@ -1,8 +1,8 @@
 """Build the data dictionary: one row per feature, organised by line and station.
 
 Outputs:
-  docs/data_dictionary.csv  every numeric, categorical and date feature
-  docs/data_dictionary.md   station-level summary
+  docs/data/data_dictionary.csv  every numeric, categorical and date feature
+  docs/data/data_dictionary.md   station-level summary
 
 Numeric features get label-free statistics from train_numeric.parquet (fill rate, min, max,
 mean, std). Categorical and date features get names and pairing only, until their Parquet
@@ -16,7 +16,7 @@ import re
 import duckdb
 import pandas as pd
 
-from src.my_dirs import DOCS, PARQUET, raw_csv
+from src.my_dirs import DOCS_DATA, PARQUET, raw_csv
 from src.reporting import md_table
 
 NUMERIC = (PARQUET / "train_numeric.parquet").as_posix()
@@ -85,7 +85,7 @@ def main() -> None:
         row["fill_rate"] = fill[col]
         rows.append(row)
     d = pd.DataFrame(rows).sort_values(["line", "station", "number", "type"])
-    d.to_csv(DOCS / "data_dictionary.csv", index=False)
+    d.to_csv(DOCS_DATA / "data_dictionary.csv", index=False)
 
     st = (
         d.pivot_table(
@@ -144,7 +144,7 @@ def main() -> None:
         md_table(st),
         "",
     ]
-    (DOCS / "data_dictionary.md").write_text("\n".join(text), encoding="utf-8")
+    (DOCS_DATA / "data_dictionary.md").write_text("\n".join(text), encoding="utf-8")
     print(f"features={len(d)} stations={d.station.nunique()} unpaired_dates={len(unpaired)}")
 
 

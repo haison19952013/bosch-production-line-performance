@@ -5,7 +5,7 @@ Scoring uses the FULL, unsampled valid and test splits (same holdout for every m
 Thresholds are chosen on valid and reported on test. Costs are the Scania challenge's
 10 per false alarm and 500 per missed failure: an assumption, Bosch publishes none.
 
-Writes docs/baselines.md and data/parquet/baseline_scores.parquet.
+Writes docs/results/baselines.md and data/parquet/baseline_scores.parquet.
 
 Usage: uv run python scripts/baselines.py
 """
@@ -26,7 +26,7 @@ from src.metrics import (
     precision_at_rate,
     recall_at_rate,
 )
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 
 NUMERIC = PARQUET / "train_numeric.parquet"
@@ -34,7 +34,7 @@ SAMPLE = PARQUET / "train_numeric_sample10.parquet"
 COUNTS = PARQUET / "station_counts.parquet"
 SPLIT = PARQUET / "split.parquet"
 SCORES = PARQUET / "baseline_scores.parquet"
-REPORT = DOCS / "baselines.md"
+REPORT = RESULTS / "baselines.md"
 
 COST_FP, COST_FN = 10, 500  # Scania APS challenge costs; an assumption for Bosch
 RATES = (0.01, 0.05)

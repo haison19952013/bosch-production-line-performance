@@ -30,7 +30,7 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 
 **How it happens here:** the working dataset keeps all 6,879 failures and 9.97% of passes, so the failure rate is 5.54%, not 0.58%. Splitting that sample and scoring on its test part gives metrics that do not describe production: precision is far too high and probabilities are inflated.
 
-**Guard:** the sample is for training iteration only. Scores come from the full holdout (`train_numeric.parquet`) with the true prevalence. Decided in [PROGRESS.md](../PROGRESS.md).
+**Guard:** the sample is for training iteration only. Scores come from the full holdout (`train_numeric.parquet`) with the true prevalence. Decided in [PROGRESS.md](../../PROGRESS.md).
 
 ## 3. Time information mixed across the split
 

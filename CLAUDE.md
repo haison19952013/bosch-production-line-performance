@@ -35,7 +35,7 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 - `exercises/`: hands-on learning guides (markdown only, no solutions) by topic: `duckdb/`, `metrics/`, `xgboost/`. The learner's own code goes in `exercises/<topic>/work/`. See `exercises/README.md` for how to write a new one; every snippet and number in a guide must have been run by its author.
 - `notebooks/`: profiling and experiments. Keep logic in `src/` and import it.
 - `tests/`: pytest, including leakage guards and metric tests, small fixtures only.
-- `docs/`: plan and write-ups (metric rationale, validation report, model card, case study).
+- `docs/`: plan and write-ups. `plan.md` and deliverables (metric rationale, later validation report, model card, case study) at the top; `data/` (description, dictionary, profile, leakage risks, selected columns); `results/` (reports and figures written by scripts, do not edit by hand); `reviews/` (weekly self-review sheets). Directory constants are in `src/my_dirs.py` (`DOCS_DATA`, `RESULTS`, `REVIEWS`). See `docs/README.md`.
 
 ## Git workflow
 

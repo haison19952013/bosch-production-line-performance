@@ -1,4 +1,4 @@
-"""Profile train_numeric.parquet and write docs/profile_numeric.md.
+"""Profile train_numeric.parquet and write docs/data/profile_numeric.md.
 
 Reports: parts, failures, failure rate, non-null share overall and per line/station,
 columns that are almost always empty, and the failure rate along Id order.
@@ -11,11 +11,11 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import DOCS_DATA, PARQUET
 from src.reporting import md_table
 
 SRC = (PARQUET / "train_numeric.parquet").as_posix()
-OUT = DOCS / "profile_numeric.md"
+OUT = DOCS_DATA / "profile_numeric.md"
 
 
 def main() -> None:

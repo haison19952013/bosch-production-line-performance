@@ -8,7 +8,7 @@ Two tables:
 - station_features.parquet: mean, min, max of the raw values. Columns have different units,
   so these mix scales (the largest-valued column dominates max). Kept for comparison.
 - station_features_z.parquet: first convert each column to a z-score with the mean and std
-  from the TRAIN split (docs/selected_columns.csv), then mean, min, max of the z-scores and
+  from the TRAIN split (docs/data/selected_columns.csv), then mean, min, max of the z-scores and
   `out3` = number of the part's values at the station with |z| > 3 (0 if none or skipped).
 
 Usage: uv run python scripts/make_station_features.py
@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.my_dirs import DOCS, PARQUET
+from src.my_dirs import DOCS_DATA, PARQUET
 
 NAME = re.compile(r"L(\d+)_S(\d+)_F\d+$")
 Z_OUTLIER = 3.0
@@ -42,7 +42,7 @@ def summarize(x: np.ndarray, groups: dict[str, list[int]], with_outliers: bool) 
 
 
 def main() -> None:
-    sel = pd.read_csv(DOCS / "selected_columns.csv")
+    sel = pd.read_csv(DOCS_DATA / "selected_columns.csv")
     kept = sel[sel.keep]
     keep = kept["column"].tolist()
     mean = kept.train_mean.to_numpy(dtype="float32")
