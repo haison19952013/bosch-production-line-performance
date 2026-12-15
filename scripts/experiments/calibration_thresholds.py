@@ -77,7 +77,7 @@ def main() -> None:
     del xs
     print(f"valid {len(yv):,} parts ({int(yv.sum())} failures), test {len(ys):,} ({int(ys.sum())})")
 
-    order = np.argsort(tv.to_numpy())
+    order = np.argsort(tv.to_numpy(), kind="stable")  # ties in t_min keep the Id order
     a, b = order[: len(order) // 2], order[len(order) // 2 :]  # earlier half fits, later checks
     platt = LogisticRegression(C=1e6, max_iter=1000).fit(logit(raw_v[a]).reshape(-1, 1), yv[a])
     iso = IsotonicRegression(y_min=0, y_max=1, out_of_bounds="clip").fit(raw_v[a], yv[a])

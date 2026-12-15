@@ -80,13 +80,16 @@ def load_features(
 ) -> tuple[pd.DataFrame, np.ndarray, pd.Series]:
     """Features, labels and first-timestamp for the parts matching a SQL ``where`` filter.
 
-    The filter may use ``n`` (train_numeric) and ``s`` (split.parquet).
+    The filter may use ``n`` (train_numeric) and ``s`` (split.parquet). Rows come back ordered
+    by ``Id``: DuckDB gives no row order otherwise, and anything that depends on position
+    (ties in ``t_min``, for example) would change from run to run.
     """
     q = f"""
         select n.Id, n.Response, s.t_min, {", ".join(cols)}
         from '{(PARQUET / "train_numeric.parquet").as_posix()}' n
         join '{(PARQUET / "split.parquet").as_posix()}' s using (Id)
         where {where}
+        order by n.Id
     """
     df = duckdb.connect().execute(q).fetchdf()
     x = cnt.loc[df.Id.to_numpy()].reset_index(drop=True).join(df[cols].astype("float32"))
