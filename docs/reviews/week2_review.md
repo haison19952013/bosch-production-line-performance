@@ -11,12 +11,12 @@ Use this to check week 2 yourself: what exists, what the numbers are, what you s
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Baseline notebook | [baselines.md](../results/baselines.md), from [baselines.py](../../scripts/baselines.py). A script and report instead of a notebook, by choice. | Three models, same valid and test splits |
+| Baseline notebook | [baselines.md](../results/baselines.md), from [baselines.py](../../scripts/experiments/baselines.py). A script and report instead of a notebook, by choice. | Three models, same valid and test splits |
 | One-page metric rationale | [metric_rationale.md](../metric_rationale.md) | Can you explain each row of its table? |
-| Synthetic prevalence experiment (practice) | [prevalence_experiment.md](../results/prevalence_experiment.md), [figure](../results/figures/prevalence_experiment.png), [script](../../scripts/prevalence_experiment.py) | Which metrics move? |
+| Synthetic prevalence experiment (practice) | [prevalence_experiment.md](../results/prevalence_experiment.md), [figure](../results/figures/prevalence_experiment.png), [script](../../scripts/experiments/prevalence_experiment.py) | Which metrics move? |
 | Interview answer on accuracy | **Not done. Yours to do.** | Section 5 |
 
-Supporting code: [src/metrics.py](../../src/metrics.py) (thin helpers over sklearn), [src/splits.py](../../src/splits.py) and [make_split.py](../../scripts/make_split.py) (time-ordered split), [make_station_counts.py](../../scripts/make_station_counts.py), [tests/](../../tests) (13 tests).
+Supporting code: [src/metrics.py](../../src/metrics.py) (thin helpers over sklearn), [src/splits.py](../../src/splits.py) and [make_split.py](../../scripts/data/make_split.py) (time-ordered split), [make_station_counts.py](../../scripts/features/make_station_counts.py), [tests/](../../tests) (13 tests).
 
 ## 3. Key numbers
 
@@ -75,10 +75,10 @@ Prevalence experiment (same model and signal): ROC-AUC 0.868 at every prevalence
 
 ```
 uv sync
-uv run python scripts/make_split.py
-uv run python scripts/make_station_counts.py
-uv run python scripts/baselines.py                 # a few minutes: trains XGBoost, scores 473k parts
-uv run python scripts/prevalence_experiment.py
+uv run python scripts/data/make_split.py
+uv run python scripts/features/make_station_counts.py
+uv run python scripts/experiments/baselines.py                 # a few minutes: trains XGBoost, scores 473k parts
+uv run python scripts/experiments/prevalence_experiment.py
 uv run pytest
 ```
 

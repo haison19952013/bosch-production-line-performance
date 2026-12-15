@@ -14,14 +14,14 @@ The plan says: the table compares at least three methods on the same validation 
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Comparison table | [imbalance_comparison.md](../results/imbalance_comparison.md), from [imbalance_comparison.py](../../scripts/imbalance_comparison.py) | 11 rows, same valid set, default XGBoost |
-| Calibration plots | [reliability.png](../results/figures/reliability.png), [calibration_thresholds.md](../results/calibration_thresholds.md), from [calibration_thresholds.py](../../scripts/calibration_thresholds.py) | Before (raw) and after (formula, Platt) on valid and test |
+| Comparison table | [imbalance_comparison.md](../results/imbalance_comparison.md), from [imbalance_comparison.py](../../scripts/experiments/imbalance_comparison.py) | 11 rows, same valid set, default XGBoost |
+| Calibration plots | [reliability.png](../results/figures/reliability.png), [calibration_thresholds.md](../results/calibration_thresholds.md), from [calibration_thresholds.py](../../scripts/experiments/calibration_thresholds.py) | Before (raw) and after (formula, Platt) on valid and test |
 | Recommended approach | Section 3 below and the log in [PROGRESS.md](../../PROGRESS.md) | 10% sample, full-ratio weight, formula correction, threshold rule |
 | Synthetic 0.6% practice | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 | Ask your manager for a user group and a date | **Not done. Yours to do.** | Not a repo item |
 
-Supporting code: [src/training_data.py](../../src/training_data.py) (the working feature set), [src/bootstrap.py](../../src/bootstrap.py) and [bootstrap_intervals.py](../../scripts/bootstrap_intervals.py), [src/evaluation.py](../../src/evaluation.py), [tests/](../../tests) (16 tests).
+Supporting code: [src/features.py](../../src/features.py) (the working feature set), [src/bootstrap.py](../../src/bootstrap.py) and [bootstrap_intervals.py](../../scripts/experiments/bootstrap_intervals.py), [src/evaluation.py](../../src/evaluation.py), [tests/](../../tests) (16 tests).
 
 ## 3. Key numbers
 
@@ -100,10 +100,10 @@ Bootstrap, 500 paired resamples: valid PR-AUC for logistic on counts, XGBoost on
 
 ```
 uv sync
-uv run python scripts/select_columns.py
-uv run python scripts/imbalance_comparison.py     # a few minutes, loads 700k parts for the 100% rows
-uv run python scripts/calibration_thresholds.py   # a minute or two
-uv run python scripts/bootstrap_intervals.py      # several minutes
+uv run python scripts/features/select_columns.py
+uv run python scripts/experiments/imbalance_comparison.py     # a few minutes, loads 700k parts for the 100% rows
+uv run python scripts/experiments/calibration_thresholds.py   # a minute or two
+uv run python scripts/experiments/bootstrap_intervals.py      # several minutes
 uv run pytest
 ```
 

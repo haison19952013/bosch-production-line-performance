@@ -4,7 +4,7 @@ Writes data/parquet/train_date_summary.parquet (Id, t_min, t_max, n_dates) and p
   1. Does Id follow production time? (leakage risk 4)
   2. What are the parts with no numeric measurements? (week 1 profile follow-up)
 
-Usage: uv run python scripts/check_date.py
+Usage: uv run python scripts/data/check_date.py
 """
 
 import warnings

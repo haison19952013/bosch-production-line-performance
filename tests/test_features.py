@@ -1,0 +1,77 @@
+import duckdb
+import pandas as pd
+import pytest
+
+from src.features import (
+    SALT,
+    add_route_flag,
+    group_by_station,
+    keep_part_sql,
+    route_flag,
+    sample_where,
+    station_of,
+)
+
+
+def test_station_of_numeric_and_date_names():
+    assert station_of("L3_S32_F3850") == "L3_S32"
+    assert station_of("L0_S0_D1") == "L0_S0"
+    with pytest.raises(ValueError):
+        station_of("Response")
+
+
+def test_group_by_station_keeps_first_seen_order():
+    cols = ["L0_S1_F2", "L0_S0_F0", "L0_S1_F4", "L3_S32_D3851"]
+    assert group_by_station(cols) == {"L0_S1": [0, 2], "L0_S0": [1], "L3_S32": [3]}
+
+
+def test_route_flag_needs_s32_and_no_s33():
+    counts = pd.DataFrame(
+        {"cnt_L3_S32": [1, 1, 0, 0], "cnt_L3_S33": [0, 2, 0, 3], "cnt_total": [5, 6, 7, 8]},
+        index=pd.Index([10, 11, 12, 13], name="Id"),
+    )
+    assert route_flag(counts).tolist() == [True, False, False, False]
+    out = add_route_flag(counts)
+    assert list(out.columns) == ["route_flag", "cnt_L3_S32", "cnt_L3_S33", "cnt_total"]
+    assert out.route_flag.dtype == "int8" and out.route_flag.tolist() == [1, 0, 0, 0]
+    assert "route_flag" not in counts.columns  # the input is not modified
+
+
+def test_sample_where_text_is_unchanged():
+    expected = f"s.split = 'train' and (n.Response = 1 or hash(n.Id + {SALT}) % 100 < 10)"
+    assert sample_where("train", 10) == expected
+
+
+@pytest.fixture
+def con():
+    c = duckdb.connect()
+    c.execute(
+        "create table t as select range::BIGINT as Id, (range % 37 = 0)::TINYINT as Response "
+        "from range(20000)"
+    )
+    return c
+
+
+def _kept(con, pct: int) -> set[int]:
+    return {r[0] for r in con.execute(f"select Id from t where {keep_part_sql(pct)}").fetchall()}
+
+
+def test_keep_part_sql_keeps_all_failures_and_a_share_of_passes(con):
+    fails = {r[0] for r in con.execute("select Id from t where Response = 1").fetchall()}
+    n_pass = 20000 - len(fails)
+    kept = _kept(con, 10)
+    assert fails <= kept
+    assert 0.08 < len(kept - fails) / n_pass < 0.12
+    assert _kept(con, 3) <= kept  # a smaller share is contained in a larger one
+    assert len(_kept(con, 100)) == 20000
+
+
+def test_sample_where_matches_keep_part_sql_inside_the_split(con):
+    con.execute("create table n as select * from t")
+    con.execute(
+        "create table s as select Id, "
+        "case when Id < 10000 then 'train' else 'valid' end as split from t"
+    )
+    q = f"select n.Id from n join s using (Id) where {sample_where('train', 10)}"
+    got = {r[0] for r in con.execute(q).fetchall()}
+    assert got == {i for i in _kept(con, 10) if i < 10000}

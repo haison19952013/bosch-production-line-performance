@@ -1,6 +1,6 @@
 """Per-station summaries of the numeric measurements, raw and standardized.
 
-Uses only the columns kept by scripts/select_columns.py (chosen on the train split). No
+Uses only the columns kept by scripts/features/select_columns.py (chosen on the train split). No
 labels are used here; values are just summarised per part, so the table is the same whatever
 the split. A station's summary is NaN when the part has no kept measurement there.
 
@@ -11,19 +11,18 @@ Two tables:
   from the TRAIN split (docs/data/selected_columns.csv), then mean, min, max of the z-scores and
   `out3` = number of the part's values at the station with |z| > 3 (0 if none or skipped).
 
-Usage: uv run python scripts/make_station_features.py
+Usage: uv run python scripts/features/make_station_features.py
 """
 
-import re
 import warnings
 
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from src.features import group_by_station
 from src.my_dirs import DOCS_DATA, PARQUET
 
-NAME = re.compile(r"L(\d+)_S(\d+)_F\d+$")
 Z_OUTLIER = 3.0
 
 
@@ -48,10 +47,7 @@ def main() -> None:
     mean = kept.train_mean.to_numpy(dtype="float32")
     std = kept.train_std.to_numpy(dtype="float32")
     assert (std > 0).all(), "a kept column has zero std in train"
-    groups: dict[str, list[int]] = {}
-    for j, c in enumerate(keep):
-        line, st = NAME.match(c).groups()
-        groups.setdefault(f"L{line}_S{st}", []).append(j)
+    groups = group_by_station(keep)
 
     pf = pq.ParquetFile(PARQUET / "train_numeric.parquet")
     ids, raw, zed = [], [], []

@@ -3,7 +3,7 @@
 The split is by first timestamp (earliest 60% train, next 20% valid, last 20% test). It is
 defined on all parts, so every model in the project is scored on the same holdout.
 
-Usage: uv run python scripts/make_split.py
+Usage: uv run python scripts/data/make_split.py
 """
 
 import duckdb

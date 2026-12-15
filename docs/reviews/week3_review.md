@@ -10,7 +10,7 @@ The plan says: without notes, explain what eight XGBoost hyperparameters do and 
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Counts and per-station summaries, columns chosen on train only | [selected_columns.csv](../data/selected_columns.csv) from [select_columns.py](../../scripts/select_columns.py); [make_station_features.py](../../scripts/make_station_features.py) | 702 of 968 columns kept; no label used |
+| Counts and per-station summaries, columns chosen on train only | [selected_columns.csv](../data/selected_columns.csv) from [select_columns.py](../../scripts/features/select_columns.py); [make_station_features.py](../../scripts/features/make_station_features.py) | 702 of 968 columns kept; no label used |
 | Baseline rerun, what changed | [week3_station_features.md](../results/week3_station_features.md), [week3_date_features.md](../results/week3_date_features.md) | Same holdout as week 2 |
 | Experiment notebook with plots | A script and reports instead of a notebook, by choice. No plots yet for hyperparameters. | Yours: practice runs |
 | First feature table | `data/parquet/station_features.parquet`, `station_features_z.parquet`, `date_features.parquet` (git-ignored) | Rebuild commands in section 8 |
@@ -95,13 +95,13 @@ The route (train split first, then checked on valid; test not used):
 
 ```
 uv sync
-uv run python scripts/select_columns.py            # train-only column choice, mean and std
-uv run python scripts/make_station_features.py     # raw and z summaries
-uv run python scripts/make_date_features.py        # timing features
-uv run python scripts/week3_features_baseline.py   # a few minutes
-uv run python scripts/week3_date_baseline.py
-uv run python scripts/route_analysis.py
-uv run python scripts/route_flag_check.py
+uv run python scripts/features/select_columns.py            # train-only column choice, mean and std
+uv run python scripts/features/make_station_features.py     # raw and z summaries
+uv run python scripts/features/make_date_features.py        # timing features
+uv run python scripts/experiments/station_summary_baselines.py   # a few minutes
+uv run python scripts/experiments/timing_baselines.py
+uv run python scripts/experiments/route_analysis.py
+uv run python scripts/experiments/route_flag_check.py
 uv run pytest
 ```
 

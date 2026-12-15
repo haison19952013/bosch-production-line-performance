@@ -4,7 +4,7 @@ Rule (decided on train, applied everywhere): keep a column if it is non-null for
 `MIN_FILL` of train parts and is not constant in train. Writes docs/data/selected_columns.csv
 (one row per numeric column with train fill, min, max, mean, std and keep flag). No labels are used.
 
-Usage: uv run python scripts/select_columns.py
+Usage: uv run python scripts/features/select_columns.py
 """
 
 import numpy as np
