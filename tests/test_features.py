@@ -75,3 +75,21 @@ def test_sample_where_matches_keep_part_sql_inside_the_split(con):
     q = f"select n.Id from n join s using (Id) where {sample_where('train', 10)}"
     got = {r[0] for r in con.execute(q).fetchall()}
     assert got == {i for i in _kept(con, 10) if i < 10000}
+
+
+def test_load_features_returns_rows_in_id_order(tmp_path, monkeypatch):
+    import numpy as np
+
+    import src.features as features
+
+    n_parts = 3000
+    ids = np.random.default_rng(0).permutation(np.arange(100, 100 + n_parts))  # shuffled on disk
+    pd.DataFrame(
+        {"Id": ids, "Response": (ids % 50 == 0).astype("int8"), "f1": ids * 1.0}
+    ).to_parquet(tmp_path / "train_numeric.parquet")
+    pd.DataFrame({"Id": ids, "split": "valid", "t_min": 5.0}).to_parquet(tmp_path / "split.parquet")
+    monkeypatch.setattr(features, "PARQUET", tmp_path)
+    cnt = pd.DataFrame({"cnt_x": 1}, index=pd.Index(ids, name="Id"))
+    x, y, t = features.load_features("s.split = 'valid'", ["f1"], cnt)
+    assert x.f1.tolist() == sorted(x.f1.tolist())  # rows sorted by Id
+    assert (y == (np.sort(ids) % 50 == 0)).all() and len(t) == n_parts
