@@ -40,7 +40,8 @@ def main() -> None:
     t1 = pd.DataFrame(rows)
 
     sc = pd.read_parquet(PARQUET / "week3_date_scores.parquet")
-    v = sc[sc.split == "valid"].join(d.flag)
+    raw968 = pd.read_parquet(PARQUET / "baseline_scores.parquet")["xgboost"]
+    v = sc[sc.split == "valid"].join(d.flag).join(raw968.rename("xgboost: all 968 raw (wk2)"))
     out = []
     ref = {"prevalence (random ranking)": v.Response.mean()}
     ref["flag alone (0/1 score)"] = average_precision_score(v.Response, v.flag.astype(float))
@@ -52,7 +53,11 @@ def main() -> None:
     rest = v[~v.flag]
     ref2 = {
         m: average_precision_score(rest.Response, rest[m])
-        for m in ("logistic: counts (wk2)", "xgboost: counts + timing")
+        for m in (
+            "logistic: counts (wk2)",
+            "xgboost: counts + timing",
+            "xgboost: all 968 raw (wk2)",
+        )
     }
     t3 = pd.DataFrame(
         {
