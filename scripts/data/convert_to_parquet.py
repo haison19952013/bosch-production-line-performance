@@ -1,6 +1,6 @@
 """Convert the raw Bosch CSVs to Parquet with DuckDB (streaming, never loads into pandas).
 
-Usage: uv run python scripts/convert_to_parquet.py train_numeric [train_date ...]
+Usage: uv run python scripts/data/convert_to_parquet.py train_numeric [train_date ...]
 """
 
 import sys

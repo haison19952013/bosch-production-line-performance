@@ -30,8 +30,8 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 
 ## Layout
 
-- `src/`: reusable code (feature pipeline, splits, metrics), installed into the venv so notebooks and scripts import it as `from src.<module> import ...`. One command should rebuild the feature table from Parquet.
-- `scripts/`: one-time scripts (e.g. `convert_to_parquet.py`). Run as `uv run python scripts/<name>.py`. Move anything reused into `src/`.
+- `src/`: reusable code, installed into the venv (editable) so notebooks and scripts import it as `from src.<module> import ...`: `features.py` (station names, route flag, sampling rule, working feature set), `splits.py`, `metrics.py`, `calibration.py`, `evaluation.py`, `bootstrap.py`, `reporting.py`, `my_dirs.py`. One command rebuilds the data and feature files from Parquet in dependency order: `uv run python -m src.build` (`--list` shows the steps, `--only a,b`, `--force`, `--from-csv` to start from the raw CSVs).
+- `scripts/`: one-time scripts grouped by stage, each runnable alone as `uv run python scripts/<stage>/<name>.py`: `data/` (CSV to Parquet, timestamps, split, sample, profile, dictionary), `features/` (station counts, column selection, station and timing features), `experiments/` (models and analyses that write `docs/results/`). Keep scripts thin: code used by two scripts, or worth a test, moves into `src/` with a test. `make_blog_figures.py` (personal) stays at the top level.
 - `exercises/`: hands-on learning guides (markdown only, no solutions) by topic: `duckdb/`, `metrics/`, `xgboost/`. The learner's own code goes in `exercises/<topic>/work/`. See `exercises/README.md` for how to write a new one; every snippet and number in a guide must have been run by its author.
 - `notebooks/`: profiling and experiments. Keep logic in `src/` and import it.
 - `tests/`: pytest, including leakage guards and metric tests, small fixtures only.

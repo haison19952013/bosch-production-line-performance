@@ -4,31 +4,31 @@ Writes data/parquet/station_counts.parquet: Id, one column `cnt_L{line}_S{statio
 station in the numeric file, and `cnt_total`. Uses no labels, so it carries no leakage risk
 by itself. These counts describe the part's route; the logistic baseline uses them.
 
-Usage: uv run python scripts/make_station_counts.py
+Usage: uv run python scripts/features/make_station_counts.py
 """
-
-import re
 
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from src.features import STATION
 from src.my_dirs import PARQUET
 
 SRC = PARQUET / "train_numeric.parquet"
 OUT = PARQUET / "station_counts.parquet"
-NAME = re.compile(r"L(\d+)_S(\d+)_F\d+$")
 
 
 def main() -> None:
     pf = pq.ParquetFile(SRC)
     feats = [c for c in pf.schema_arrow.names if c not in ("Id", "Response")]
-    stations = sorted({NAME.match(c).groups() for c in feats}, key=lambda t: (int(t[0]), int(t[1])))
+    stations = sorted(
+        {STATION.match(c).groups() for c in feats}, key=lambda t: (int(t[0]), int(t[1]))
+    )
     index = {s: i for i, s in enumerate(stations)}
     # 0/1 matrix mapping each feature column to its station
     m = np.zeros((len(feats), len(stations)), dtype="float32")
     for j, c in enumerate(feats):
-        m[j, index[NAME.match(c).groups()]] = 1.0
+        m[j, index[STATION.match(c).groups()]] = 1.0
 
     ids, counts = [], []
     for b in pf.iter_batches(batch_size=20_000):

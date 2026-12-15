@@ -12,14 +12,14 @@ The leakage list needs at least 5 items. It has 10.
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Parquet dataset | `data/parquet/train_numeric.parquet` (219 MB), `train_date.parquet` (837 MB). Built by [convert_to_parquet.py](../../scripts/convert_to_parquet.py). Git-ignored. | Row counts match the CSVs |
-| Sampling rule | [PROGRESS.md](../../PROGRESS.md) decisions; [make_sample.py](../../scripts/make_sample.py); `train_numeric_sample10.parquet` | Can you state the rule and its limit? (section 4, Q5) |
-| Data dictionary by line and station | [data_dictionary.md](../data/data_dictionary.md), [data_dictionary.csv](../data/data_dictionary.csv). Built by [build_data_dictionary.py](../../scripts/build_data_dictionary.py). | 4,264 features, 52 stations |
-| Profiling notebook | [profile_numeric.md](../data/profile_numeric.md), from [profile_numeric.py](../../scripts/profile_numeric.py). A script and report instead of a notebook, by choice. | |
+| Parquet dataset | `data/parquet/train_numeric.parquet` (219 MB), `train_date.parquet` (837 MB). Built by [convert_to_parquet.py](../../scripts/data/convert_to_parquet.py). Git-ignored. | Row counts match the CSVs |
+| Sampling rule | [PROGRESS.md](../../PROGRESS.md) decisions; [make_sample.py](../../scripts/data/make_sample.py); `train_numeric_sample10.parquet` | Can you state the rule and its limit? (section 4, Q5) |
+| Data dictionary by line and station | [data_dictionary.md](../data/data_dictionary.md), [data_dictionary.csv](../data/data_dictionary.csv). Built by [build_data_dictionary.py](../../scripts/data/build_data_dictionary.py). | 4,264 features, 52 stations |
+| Profiling notebook | [profile_numeric.md](../data/profile_numeric.md), from [profile_numeric.py](../../scripts/data/profile_numeric.py). A script and report instead of a notebook, by choice. | |
 | Leakage-risk list | [leakage_risks.md](../data/leakage_risks.md) | 10 risks with guards and status |
 | Interview recording | **Not done. Yours to do.** | Section 5 |
 
-Also written: [data_description.md](../data/data_description.md) (challenge and files), and [check_date.py](../../scripts/check_date.py) (timestamp summary and two checks).
+Also written: [data_description.md](../data/data_description.md) (challenge and files), and [check_date.py](../../scripts/data/check_date.py) (timestamp summary and two checks).
 
 ## 3. Key numbers
 
@@ -78,11 +78,11 @@ Worth knowing so you do not repeat them:
 
 ```
 uv sync
-uv run python scripts/convert_to_parquet.py train_numeric train_date
-uv run python scripts/profile_numeric.py
-uv run python scripts/make_sample.py
-uv run python scripts/check_date.py
-uv run python scripts/build_data_dictionary.py   # about 2 minutes (reads the categorical CSV)
+uv run python scripts/data/convert_to_parquet.py train_numeric train_date
+uv run python scripts/data/profile_numeric.py
+uv run python scripts/data/make_sample.py
+uv run python scripts/data/check_date.py
+uv run python scripts/data/build_data_dictionary.py   # about 2 minutes (reads the categorical CSV)
 ```
 
 ## 9. Ready for week 2 if

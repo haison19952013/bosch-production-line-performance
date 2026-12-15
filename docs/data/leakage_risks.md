@@ -42,7 +42,7 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 
 **How it happens here:** the data may be ordered by `Id` in a way that correlates with production time or with failures. A model or a split that uses `Id` or row position would learn that order. Checked against the date file: `Id` does **not** follow production time (Spearman correlation with each part's first timestamp is 0.002, and the mean first timestamp is flat across Id deciles). So `Id` carries no time signal, and an `Id`-based split would be a random split in disguise, which is the mixing described in risk 3.
 
-**Guard:** never use `Id` as a feature, and never split by `Id` or row order. Define splits from timestamps (`t_min` per part, from `scripts/check_date.py`).
+**Guard:** never use `Id` as a feature, and never split by `Id` or row order. Define splits from timestamps (`t_min` per part, from `scripts/data/check_date.py`).
 
 ## 5. Features built from neighbouring parts
 

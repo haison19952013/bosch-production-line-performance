@@ -12,28 +12,23 @@ future, so a model keyed on absolute time cannot carry over.
 
 Writes data/parquet/date_features.parquet.
 
-Usage: uv run python scripts/make_date_features.py
+Usage: uv run python scripts/features/make_date_features.py
 """
 
-import re
 import warnings
 
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from src.features import group_by_station
 from src.my_dirs import PARQUET
-
-NAME = re.compile(r"L(\d+)_S(\d+)_D\d+$")
 
 
 def main() -> None:
     pf = pq.ParquetFile(PARQUET / "train_date.parquet")
     cols = [c for c in pf.schema_arrow.names if c != "Id"]
-    groups: dict[str, list[int]] = {}
-    for j, c in enumerate(cols):
-        line, st = NAME.match(c).groups()
-        groups.setdefault(f"L{line}_S{st}", []).append(j)
+    groups = group_by_station(cols)
 
     ids, parts = [], []
     for b in pf.iter_batches(batch_size=20_000):
