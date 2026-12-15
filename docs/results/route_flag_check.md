@@ -26,3 +26,4 @@ Does the model rank anything useful in the parts the flag does not cover?
 | --- | --- | --- |
 | logistic: counts (wk2) | 0.0028 | 0.0025 |
 | xgboost: counts + timing | 0.0027 | 0.0025 |
+| xgboost: all 968 raw (wk2) | 0.0076 | 0.0025 |
