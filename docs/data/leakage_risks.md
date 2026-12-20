@@ -19,6 +19,7 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 | 8 | Threshold tuned on the test set | Threshold choice | Choose on validation, report on test | 4 | open |
 | 9 | Hyperparameter search on the test set | Optuna | Search on a time-based validation split, evaluate once on the final holdout | 8 | open |
 | 10 | Duplicate or near-duplicate parts across splits | Random splits | Time split; check `Id` uniqueness (done: no duplicates) | 6 | guarded |
+| 11 | Record copies under consecutive `Id`s | Any feature built from the `Id` gap to the next part in time, or a random split | Never use Id-neighbour features in the working model; keep them as a labelled benchmark; time split keeps copies on one side | 6 | found 2026-12-20, to verify |
 
 ## 1. Columns chosen on all the data
 
@@ -77,6 +78,16 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 ## 10. Duplicate or near-duplicate parts across splits
 
 `Id` is unique in the training file (1,183,747 parts, no duplicates) **[V]**. Near-duplicates (same route, same batch) are handled by the time split in risk 3.
+
+## 11. Record copies under consecutive `Id`s
+
+Found 2026-12-20 (see [../roadmap.md](../roadmap.md) and [PROGRESS.md](../../PROGRESS.md)). Sort parts by first timestamp, then `Id`. A part whose next part has an `Id` at most 3 higher fails at 7.99% in train and 6.02% in valid, against 0.44% and 0.18% for the rest, and holds about 42% of the failures (replicated twice; no label is used to build the flag). With the unlabelled Kaggle test parts added, the reach rises to about 75%.
+
+**What the pairs are (advisor probe, train split):** not two physical parts. Close-`Id` partners share 99.7% of their numeric values and 99.6% of their timestamps; far-`Id` controls with the same start time share 38% and about 55%. The signal runs one way: the earlier record fails at 8.7%, the later at 0.73%. In 38% to 62% of pairs the later record has timestamps after the earlier part's final check, so it cannot be known at that moment. Shuffling `Id`s inside each start-time group removes the signal. A rework or retest log is the most plausible reading, not proven.
+
+**Consequences:** this is probably what made Kaggle scores high (a random `Id` split puts copies on both sides). A model using it scores well on valid (PR-AUC 0.051 to about 0.2 in a probe) but is not a production signal. Risk 4 stays: never use `Id` as a feature in the working model. The neighbour model is kept only as a labelled benchmark and as the worked leakage example for week 6.
+
+**Guard:** time split (copies share a start time and stay on one side); no Id-gap or copy feature in the working model; any benchmark that uses them is labelled `dataset_conditional` and never served by default. **Status:** to verify what the copies are; a data owner could settle it.
 
 ## Detecting leakage after the fact
 
