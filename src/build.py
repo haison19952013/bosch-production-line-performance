@@ -89,6 +89,12 @@ STEPS: tuple[Step, ...] = (
         inputs=(DATE,),
         outputs=(PARQUET / "date_features.parquet",),
     ),
+    Step(
+        "path_features",
+        SCRIPTS / "features" / "make_path_features.py",
+        inputs=(DATE,),
+        outputs=(PARQUET / "path_features.parquet",),
+    ),
 )
 
 
