@@ -41,33 +41,22 @@ What the advisors found (what I replicated is marked **R**):
 6. Bootstrap by part and by time block (20 blocks); report the wider interval.
 7. Pre-register the final pipeline (commit hash, features, settings, rules) in `docs/final_evaluation_protocol.md`, then run `scripts/experiments/final_test.py` once. It writes `docs/results/final_test.md` and refuses to run if that file exists. Report the pooled fold estimate and the test number side by side.
 
-## 4. Work packages
+## 4. The work, by week
 
-Hours are project hours. The plan gives about 4.5 project hours a week; the slack before week 6 (20 Dec to 13 Jan) and any extra hours you choose to spend make up the rest. **Must** = needed for the working model and the minimum product. **If time** = after the must items.
+The subtasks sit inside the weeks of [plan.md](plan.md); the exact text, done-when checks and interview questions are there. Hours are project hours. The timeline is not strict: a week may take more than one calendar week, and if extra weeks are used, Phase 2 and 3 simply start later. **Must** = needed for the working model and the minimum product; **if time** = after the must items.
 
-| WP | What | Hours | Priority | When |
-|---|---|---|---|---|
-| WP1 | **Foundations**: `rolling_folds()` in `src/splits.py` with the label-availability purge and tests; the `categorical_codes` build step (18 columns, codes fit on train, rare to missing); training regime on S (10% vs 100% passes, early stopping, depth 3, 4, 6); operating point and prior shift. | 8 | Must | slack |
-| WP2 | **Product MVP** (M1 to M5 in [advisors/mlops.md](advisors/mlops.md)): one shared `build_features` with a parity test; `src.train --config` writing a bundle with metadata; batch scorer with input validation; synthetic Bosch-like data with CI; FastAPI service with an API-versus-batch parity test; architecture note. | 20 | Must | slack, then week 6 |
-| WP3 | **Model N benchmark and write-up**: test date summary into the build, gap features (labelled only, with Kaggle test parts, strict), Id-shuffle control, risk 11 evidence rebuilt in repo code. | 3 | Must | slack |
-| WP4 | **Foundation-model comparison** (section 5). | 5 | Must (timeboxed) | week 7 |
-| WP5 | **Validation report** (week 6): S and N under random, stratified, time-ordered and rolling splits; selection-leakage demonstration; the copy finding as the worked "detected leak". | 4 | Must | week 6 |
-| WP6 | **Importance and stability** (week 7): gain, permutation (on fold blocks), SHAP, top 20 across folds, grouped by line and station, neighbour features as their own non-station group; the process-engineer note. | 4 | Must, can shrink to 2 | week 7 |
-| WP7 | **Final fit and one-shot test**: train plus valid, median best iteration times the data ratio, locked run, model card, one-page case study. | 5 | Must | week 8 |
-| WP8 | **Full product** (M6 to M10): Model N in the contract with a server-side cut-off and fallback to S; MLflow tracking on local SQLite and a `registry.json` with promote and rollback; monitoring library; replay simulation with three retraining policies; model card and runbook. | 20 | If time | weeks 8 to 15 (freed Project 2 hours) |
-| WP9 | Optuna (at most 40 trials) on S, raw columns with LightGBM, 5-seed average, value-hash copy features. | 6 | If time | week 7 or 8 |
+| Week | Subtasks (hours) | Priority |
+|---|---|---|
+| 6, validation | 6.1 rolling folds and the test guard (3); 6.2 categorical columns (2); 6.3 neighbour benchmark and risk 11 evidence (3); 6.4 validation report (4) | Must (12 h) |
+| 7, importance | 7.1 training regime (1.5); 7.2 operating point under drift (1.5); 7.3 importance and stability (4, can shrink to 2); 7.4 NVIDIA foundation-model comparison (5, time-boxed) | Must (12 h) |
+| 8, final | 8.1 optional extras: Optuna, raw columns with LightGBM, 5-seed average (2); 8.2 error analysis (2); 8.3 final fit and the one-shot test (2.5); 8.4 model card and case study (3). Checkpoint 1. | Must except 8.1 (9.5 h) |
+| 8b, product part 1 | 8b.1 shared feature function with parity test (3); 8b.2 train command and bundle (5); 8b.3 batch scorer with validation (3) | Must (11 h) |
+| 8c, product part 2 | 8c.1 synthetic data and CI (4); 8c.2 FastAPI service with parity test (4); 8c.3 architecture note (1) | Must (9 h) |
+| 8d, full product | 8d.1 tracking and registry (4); 8d.2 monitoring library (4); 8d.3 replay with three retraining policies (6); 8d.4 neighbour model in the contract and runbook (6) | If time (20 h) |
 
-Must items add up to about 49 hours; the full product adds about 20, the extras about 6. That is more than the plan's weeks 6 to 8 (13.5 project hours) allow. It fits only if the slack hours go to WP1 to WP3 and the first part of WP2, and the rest is spread as above. If hours run short, drop in this order: WP9, the second half of WP8, the shrink of WP6, M5 (the API) last.
+Must items add up to about 49 hours (weeks 6 to 8c), the full product adds about 20 more, and 8.1 up to 2. The model track comes before the product because the product serves the chosen model. If time runs short, drop in this order: 8.1, the second half of 8d, the shrink of 7.3, and the API (8c.2) last. Do the tracking and registry part of 8d before Phase 2 week 11 and the monitoring and replay part before week 15, because the revised weeks 11, 12, 13 and 15 reuse them; if not done by then, that Phase 2 week does it at the original cost.
 
-**Order of work**
-
-1. Now to 13 Jan: WP1, WP3, and WP2 up to the batch scorer.
-2. Week 6 (14 Jan): WP5 and the synthetic data and CI part of WP2.
-3. Week 7 (21 Jan): WP4, WP6, the API part of WP2.
-4. Week 8 (28 Jan): WP7. Checkpoint 1.
-5. Weeks 9 to 15: WP8 inside the re-scoped Phase 2 weeks (see [plan.md](plan.md)). Do the tracking and registry part before week 11 and the monitoring and replay part before week 15, because the revised weeks 11, 12, 13 and 15 reuse them. If a part is not done by then, that Phase 2 week does it instead (at the original cost) and nothing else changes.
-
-## 5. Foundation-model comparison (WP4)
+## 5. Foundation-model comparison (subtask 7.4)
 
 **Why:** XGBoost is what everyone has already applied to Bosch. NVIDIA publishes pretrained in-context models for tabular data, so the question is whether one beats the working model, or gives a cheap strong baseline, on our time-ordered folds.
 
@@ -88,7 +77,7 @@ Must items add up to about 49 hours; the full product adds about 20, the extras 
 
 **Time-box:** 5 hours in all. **Done when:** PROGRESS.md has a go or no-go with the numbers against Model S, and the limits from the plan's old table (context size, column limit, synthetic pretraining, missing values, distribution shift, imbalance, hardware) are answered one by one. **Honest limit:** one anonymized competition dataset says little about other problems; do not put the result on the CV unless it holds on the time-ordered folds.
 
-## 6. The end-to-end product (WP2 and WP8)
+## 6. The end-to-end product (weeks 8b to 8d)
 
 **Shape:** one feature function used by training, batch scoring and the API; a train command that saves a bundle (booster, frozen feature spec, calibration, operating rule, metadata with commit, data hash, seeds, library versions, `legitimacy_class`); a batch scorer; a stateless FastAPI service that returns the calibrated probability, the flag and the rule, the top three stations (from XGBoost `pred_contribs` summed per station), the model version and which model ran; a registry file (champion and challenger, promote and rollback); a monitoring library (PSI, KS effect sizes, station fill rates, route and path rates, alert rate, observed over expected calibration, recall at the alert budget per window sized by failure count); a replay of the time order with delayed labels that compares never, scheduled and triggered retraining; CI on synthetic data.
 
@@ -111,7 +100,7 @@ Theory and practice items in the plan, including the leakage lab (suggested: use
 
 ## 9. Uncertainties
 
-- The copy finding comes from the advisor's probes, not rebuilt in repo code yet (WP3 does that). The "rework log" reading is unproven.
+- The copy finding comes from the advisor's probes, not rebuilt in repo code yet (subtask 6.3 does that). The "rework log" reading is unproven.
 - Valid numbers are probe-quality; expect about 0.006 PR-AUC noise. Test expectations are extrapolated.
 - Leaderboard MCC of about 0.5 and "magic feature" history are from memory.
 - Kumo's limits on rows and tables, speed on this machine and the download size are not yet known.
