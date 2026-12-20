@@ -11,3 +11,5 @@ data/
 *.parquet
 *.zip
 .claude/settings.local.json
+.kaggle/
+.env
