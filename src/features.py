@@ -97,7 +97,7 @@ def load_features(
         con.register("sel", pd.DataFrame({"Id": np.asarray(ids)}))
         where = f"({where}) and n.Id in (select Id from sel)"
     q = f"""
-        select n.Id, n.Response, s.t_min, {", ".join(cols)}
+        select n.Id, n.Response, s.t_min{"".join(", " + c for c in cols)}
         from '{(PARQUET / "train_numeric.parquet").as_posix()}' n
         join '{(PARQUET / "split.parquet").as_posix()}' s using (Id)
         where {where}

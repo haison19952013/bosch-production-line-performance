@@ -35,6 +35,8 @@ class Step:
 NUMERIC = PARQUET / "train_numeric.parquet"
 DATE = PARQUET / "train_date.parquet"
 CATEGORICAL = PARQUET / "train_categorical.parquet"
+TEST_NUMERIC = PARQUET / "test_numeric.parquet"  # unlabelled Kaggle test parts
+TEST_CATEGORICAL = PARQUET / "test_categorical.parquet"
 DATE_SUMMARY = PARQUET / "train_date_summary.parquet"
 TEST_DATE_SUMMARY = PARQUET / "test_date_summary.parquet"  # unlabelled Kaggle test parts
 SPLIT = PARQUET / "split.parquet"
@@ -44,9 +46,21 @@ STEPS: tuple[Step, ...] = (
     Step(
         "convert",
         SCRIPTS / "data" / "convert_to_parquet.py",
-        inputs=(raw_csv("train_numeric"), raw_csv("train_date"), raw_csv("train_categorical")),
-        outputs=(NUMERIC, DATE, CATEGORICAL),
-        args=("train_numeric", "train_date", "train_categorical"),
+        inputs=(
+            raw_csv("train_numeric"),
+            raw_csv("train_date"),
+            raw_csv("train_categorical"),
+            raw_csv("test_numeric"),
+            raw_csv("test_categorical"),
+        ),
+        outputs=(NUMERIC, DATE, CATEGORICAL, TEST_NUMERIC, TEST_CATEGORICAL),
+        args=(
+            "train_numeric",
+            "train_date",
+            "train_categorical",
+            "test_numeric",
+            "test_categorical",
+        ),
         from_csv=True,
     ),
     Step(
@@ -80,6 +94,13 @@ STEPS: tuple[Step, ...] = (
         outputs=(PARQUET / "station_counts.parquet",),
     ),
     Step(
+        "test_station_counts",
+        SCRIPTS / "features" / "make_station_counts.py",
+        inputs=(TEST_NUMERIC, PARQUET / "station_counts.parquet"),
+        outputs=(PARQUET / "test_station_counts.parquet",),
+        args=("test",),
+    ),
+    Step(
         "select_columns",
         SCRIPTS / "features" / "select_columns.py",
         inputs=(NUMERIC, SPLIT),
@@ -107,7 +128,10 @@ STEPS: tuple[Step, ...] = (
         "neighbour_features",
         SCRIPTS / "features" / "make_neighbour_features.py",
         inputs=(DATE_SUMMARY, TEST_DATE_SUMMARY),
-        outputs=(PARQUET / "neighbour_features.parquet",),
+        outputs=(
+            PARQUET / "neighbour_features.parquet",
+            PARQUET / "test_neighbour_features.parquet",
+        ),
     ),
 )
 
