@@ -34,6 +34,7 @@ class Step:
 
 NUMERIC = PARQUET / "train_numeric.parquet"
 DATE = PARQUET / "train_date.parquet"
+CATEGORICAL = PARQUET / "train_categorical.parquet"
 DATE_SUMMARY = PARQUET / "train_date_summary.parquet"
 SPLIT = PARQUET / "split.parquet"
 SELECTED = DOCS_DATA / "selected_columns.csv"
@@ -42,9 +43,9 @@ STEPS: tuple[Step, ...] = (
     Step(
         "convert",
         SCRIPTS / "data" / "convert_to_parquet.py",
-        inputs=(raw_csv("train_numeric"), raw_csv("train_date")),
-        outputs=(NUMERIC, DATE),
-        args=("train_numeric", "train_date"),
+        inputs=(raw_csv("train_numeric"), raw_csv("train_date"), raw_csv("train_categorical")),
+        outputs=(NUMERIC, DATE, CATEGORICAL),
+        args=("train_numeric", "train_date", "train_categorical"),
         from_csv=True,
     ),
     Step(

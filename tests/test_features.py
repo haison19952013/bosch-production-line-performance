@@ -7,10 +7,13 @@ from src.features import (
     SALT,
     add_route_flag,
     bucket_paths,
+    category_value_counts,
+    fit_category_codes,
     group_by_station,
     keep_part_sql,
     line_durations,
     line_of,
+    load_category_codes,
     missing_indicators,
     path_codes,
     route_flag,
@@ -142,3 +145,42 @@ def test_load_features_returns_rows_in_id_order(tmp_path, monkeypatch):
     x, y, t = features.load_features("s.split = 'valid'", ["f1"], cnt)
     assert x.f1.tolist() == sorted(x.f1.tolist())  # rows sorted by Id
     assert (y == (np.sort(ids) % 50 == 0)).all() and len(t) == n_parts
+
+
+def categorical_file(tmp_path):
+    t = pd.DataFrame(
+        {
+            "Id": [5, 1, 4, 2, 3, 6],
+            "L0_S0_F1": ["T1", "T1", "T1", "T2", "T2", None],  # T1 three times, T2 twice
+            "L0_S0_F2": ["T9"] * 6,  # one level: a presence flag
+            "L0_S1_F3": ["T1", "T2", "T3", None, None, None],  # every value once
+        }
+    )
+    p = tmp_path / "cat.parquet"
+    t.to_parquet(p)
+    return p
+
+
+def test_category_value_counts_use_only_the_given_parts(tmp_path):
+    p = categorical_file(tmp_path)
+    c = category_value_counts(np.array([1, 2, 3]), path=p, batch_size=2)
+    assert c["L0_S0_F1"].to_dict() == {"T1": 1, "T2": 2}
+    assert c["L0_S0_F2"].to_dict() == {"T9": 3}
+
+
+def test_fit_category_codes_keeps_common_levels_and_drops_flag_columns(tmp_path):
+    p = categorical_file(tmp_path)
+    c = category_value_counts(np.arange(1, 7), path=p)
+    levels = fit_category_codes(c, min_count=2)
+    assert levels == {"L0_S0_F1": ["T1", "T2"]}  # F2 has one level, F3 has none common
+    assert fit_category_codes(c, min_count=3) == {}  # only T1 reaches 3
+
+
+def test_load_category_codes_orders_by_id_and_blanks_unseen_levels(tmp_path):
+    p = categorical_file(tmp_path)
+    levels = {"L0_S1_F3": ["T1", "T2"]}  # T3 was rare in training
+    out = load_category_codes(np.array([3, 1, 4]), levels, path=p)
+    col = out["cat_L0_S1_F3"]  # rows ordered by Id: 1, 3, 4
+    assert col.isna().tolist() == [False, True, True]  # id 3 is null, id 4 is the unseen T3
+    assert col.iloc[0] == "T2"
+    assert list(col.cat.categories) == ["T1", "T2"]

@@ -26,7 +26,6 @@ Usage: uv run python scripts/experiments/feature_ablation.py
 
 import time
 
-import duckdb
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
@@ -38,6 +37,7 @@ from src.features import (
     counts_with_flag,
     kept_columns,
     load_features,
+    load_ids,
     missing_indicators,
     sample_where,
 )
@@ -53,22 +53,10 @@ FAMILIES = ("flag", "counts", "raw", "timing", "linetime", "path", "nacols")
 BASE = ("flag", "counts")
 
 
-def ids_for(where: str) -> np.ndarray:
-    """Ids of the parts matching ``where`` (same filter and order as ``load_features``)."""
-    q = f"""
-        select n.Id
-        from '{(PARQUET / "train_numeric.parquet").as_posix()}' n
-        join '{(PARQUET / "split.parquet").as_posix()}' s using (Id)
-        where {where}
-        order by n.Id
-    """
-    return duckdb.connect().execute(q).fetchdf().Id.to_numpy()
-
-
 def families(where: str, cols: list[str], cnt: pd.DataFrame, paths: pd.DataFrame, timing) -> tuple:
     """Feature frames by family for the parts matching ``where``, plus the labels."""
     x, y, _ = load_features(where, cols, cnt)
-    ids = ids_for(where)
+    ids = load_ids(where)
     assert len(ids) == len(x)
     raw = x[cols]
     p = paths.loc[ids].reset_index(drop=True)
@@ -106,7 +94,7 @@ def main() -> None:
     paths = pd.read_parquet(PARQUET / "path_features.parquet").set_index("Id")
     timing = pd.read_parquet(PARQUET / "date_features.parquet").set_index("Id")
 
-    train_ids = ids_for("s.split = 'train'")
+    train_ids = load_ids("s.split = 'train'")
     train_codes = paths.loc[train_ids, "path_code"]
     levels = bucket_paths(train_codes, train_codes, MIN_PATH_COUNT)
     n_levels = int(levels.max()) + 1

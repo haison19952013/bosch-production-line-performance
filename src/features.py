@@ -11,8 +11,13 @@ import warnings
 import duckdb
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
 
 from src.my_dirs import DOCS_DATA, PARQUET
+
+CATEGORICAL = PARQUET / "train_categorical.parquet"  # Id plus 2,140 text columns (T-codes)
 
 SALT = 20261210  # change to draw a different sample
 SAMPLE_PASS_PCT = 10  # percent of passes in the working sample (train_numeric_sample10)
@@ -103,6 +108,22 @@ def load_features(
     return x, df.Response.to_numpy(), pd.Series(df.t_min.to_numpy(), name="t_min")
 
 
+def load_ids(where: str, ids: np.ndarray | None = None) -> np.ndarray:
+    """``Id`` of the parts ``load_features`` would return for the same arguments, in its order."""
+    con = duckdb.connect()
+    if ids is not None:
+        con.register("sel", pd.DataFrame({"Id": np.asarray(ids)}))
+        where = f"({where}) and n.Id in (select Id from sel)"
+    q = f"""
+        select n.Id
+        from '{(PARQUET / "train_numeric.parquet").as_posix()}' n
+        join '{(PARQUET / "split.parquet").as_posix()}' s using (Id)
+        where {where}
+        order by n.Id
+    """
+    return con.execute(q).fetchdf().Id.to_numpy()
+
+
 def line_of(column: str) -> str:
     """Production line of a feature column: ``L3_S32_D3851`` -> ``L3``."""
     return station_of(column).split("_")[0]
@@ -151,4 +172,61 @@ def missing_indicators(x: pd.DataFrame) -> pd.DataFrame:
     """0/1 columns ``na_<column>``: 1 where the value is missing."""
     out = x.isna().astype("int8")
     out.columns = [f"na_{c}" for c in x.columns]
+    return out
+
+
+def category_value_counts(
+    ids: np.ndarray,
+    columns: list[str] | None = None,
+    path=CATEGORICAL,
+    batch_size: int = 100_000,
+) -> dict[str, pd.Series]:
+    """How many of the parts in ``ids`` take each value, per categorical column (nulls not counted).
+
+    Reads the Parquet file in batches, so the 2,140 text columns never sit in memory at once.
+    ``columns`` limits the scan (default: every column).
+    """
+    pf = pq.ParquetFile(path)
+    names = columns if columns is not None else [c for c in pf.schema_arrow.names if c != "Id"]
+    wanted = pa.array(np.asarray(ids))
+    totals: dict[str, dict] = {c: {} for c in names}
+    for batch in pf.iter_batches(batch_size=batch_size, columns=["Id", *names]):
+        batch = batch.filter(pc.is_in(batch.column("Id"), value_set=wanted))
+        for c in names:
+            vc = pc.value_counts(batch.column(c).drop_null())
+            acc = totals[c]
+            for v, n in zip(
+                vc.field("values").to_pylist(), vc.field("counts").to_pylist(), strict=True
+            ):
+                acc[v] = acc.get(v, 0) + n
+    return {c: pd.Series(t, dtype="int64") for c, t in totals.items()}
+
+
+def fit_category_codes(counts: dict[str, pd.Series], min_count: int = 100) -> dict[str, list]:
+    """Levels per column, most common first: values seen at least ``min_count`` times.
+
+    Fit on the training parts only. A column with fewer than two such levels carries no
+    information beyond a presence flag (the route counts already hold that) and is dropped.
+    """
+    levels = {}
+    for c, s in counts.items():
+        common = s[s >= min_count].sort_values(ascending=False, kind="stable")
+        if len(common) >= 2:
+            levels[c] = common.index.tolist()
+    return levels
+
+
+def load_category_codes(ids: np.ndarray, levels: dict[str, list], path=CATEGORICAL) -> pd.DataFrame:
+    """Categorical features for the parts in ``ids``, ordered by ``Id`` (as ``load_features``).
+
+    Each column ``cat_<name>`` has a fixed set of categories from ``fit_category_codes``; a value
+    outside it (rare in training, or never seen) becomes missing.
+    """
+    cols = list(levels)
+    t = pq.read_table(path, columns=["Id", *cols]).to_pandas().set_index("Id")
+    t = t.loc[np.sort(np.asarray(ids))]
+    out = pd.DataFrame(index=range(len(t)))
+    for c in cols:
+        v = t[c].where(t[c].isin(levels[c]))  # values outside the fitted levels become missing
+        out[f"cat_{c}"] = pd.Categorical(v.to_numpy(), categories=levels[c])
     return out
