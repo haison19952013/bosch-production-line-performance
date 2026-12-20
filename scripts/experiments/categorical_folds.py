@@ -29,21 +29,16 @@ import time
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
-from xgboost import XGBClassifier
 
 from src.bootstrap import interval, paired_bootstrap
-from src.calibration import odds_correction
 from src.features import (
     SAMPLE_PASS_PCT,
     category_value_counts,
     counts_with_flag,
     fit_category_codes,
-    keep_part_sql,
     kept_columns,
-    load_category_codes,
-    load_features,
-    load_ids,
 )
+from src.fold_data import load_fold_data, score_seeds
 from src.metrics import recall_at_rate
 from src.my_dirs import RESULTS
 from src.reporting import md_table
@@ -102,47 +97,32 @@ def main() -> None:
         assert_no_test(labels[f.train])
         assert_no_test(labels[f.evaluate])
         t0 = time.time()
-        levels = fit_category_codes(
-            category_value_counts(ids[f.train], columns=candidates), MIN_COUNT
-        )
-        keep = keep_part_sql(SAMPLE_PASS_PCT, "n")
-        xt, yt, _ = load_features(keep, cols, cnt, ids[f.train])
-        ct = load_category_codes(load_ids(keep, ids[f.train]), levels)
-        xe, ye, _ = load_features("true", cols, cnt, ids[f.evaluate])
-        ce = load_category_codes(ids[f.evaluate], levels)
-        spw = float((len(yt) - yt.sum()) / yt.sum())
-        ft, fe = frames(xt, ct, cols), frames(xe, ce, cols)
+        d = load_fold_data(f, ids, cols, cnt, candidates, MIN_COUNT)
+        ft = frames(d.x_train, d.cat_train, cols)
+        fe = frames(d.x_eval, d.cat_eval, cols)
         for name, names in CONFIGS.items():
-            a, b = build(ft, names), build(fe, names)
-            raw = np.mean(
-                [
-                    XGBClassifier(
-                        random_state=s,
-                        scale_pos_weight=spw,
-                        subsample=0.8,
-                        colsample_bytree=0.8,
-                        enable_categorical=True,
-                    )
-                    .fit(a, yt)
-                    .predict_proba(b)[:, 1]
-                    for s in SEEDS
-                ],
-                axis=0,
+            scores[name].append(
+                score_seeds(
+                    build(ft, names),
+                    d.y_train,
+                    build(fe, names),
+                    d.scale_pos_weight,
+                    seeds=SEEDS,
+                )
             )
-            scores[name].append(odds_correction(raw, SAMPLE_PASS_PCT / 100, spw))
-        ys.append(ye)
-        flags.append(xe["route_flag"].to_numpy())
-        cats.append(ce)
+        ys.append(d.y_eval)
+        flags.append(d.x_eval["route_flag"].to_numpy())
+        cats.append(d.cat_eval)
         level_rows.append(
             {
                 "fold": f.name,
                 "candidate columns": len(candidates),
-                "columns kept by the fit rule": len(levels),
-                "has L3_S32_F3854": ONE_COLUMN.removeprefix("cat_") in levels,
+                "columns kept by the fit rule": len(d.levels),
+                "has L3_S32_F3854": ONE_COLUMN.removeprefix("cat_") in d.levels,
             }
         )
         print(f"{f.name} done ({time.time() - t0:.0f}s)", flush=True)
-        del xt, xe, ft, fe
+        del d, ft, fe
 
     y_all = np.concatenate(ys)
     p_all = {n: np.concatenate(v) for n, v in scores.items()}
