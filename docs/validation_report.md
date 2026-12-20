@@ -75,6 +75,16 @@ Source: [results/kaggle_submission.md](results/kaggle_submission.md). Kaggle's t
 - **N (Id-neighbour):** expect about 0.26 at the cost rule. It would beat S on Kaggle and be worthless in a plant, which is the point of section 5.
 - The returned Kaggle score is an external check only and must never drive a model choice.
 
+**What Kaggle returned** (late submissions, uploaded by you on 20 Dec 2026; private and public MCC):
+
+| File | Predicted | Private | Public |
+|---|---|---|---|
+| `submission_S_rule.csv` | about 0.14 | 0.15111 | 0.14092 |
+| `submission_S_mcc.csv` | above S_rule | 0.18999 | 0.17546 |
+| `submission_N_dataset_conditional.csv` | about 0.26 | 0.23666 | 0.24442 |
+
+The random-split estimates were close (S_rule 0.14 against 0.151; N 0.26 against 0.237), so a random split of the labelled data is the right guide to Kaggle's interleaved split, and the time-ordered folds are the right guide to later production. The MCC-best threshold added about 0.04 over the cost rule for the same model. N beats S by 0.09 to 0.10 because of the record copies (section 5), which a plant would not have at scoring time. The best Kaggle scores (about 0.5, from memory and unverified) are far above all three, which fits their authors using many more copy-based features than the five gap features used here.
+
 ## 7. What this means for the project
 
 - Judge every model on the rolling folds, never on a random split, and always with the prevalence next to the number.
