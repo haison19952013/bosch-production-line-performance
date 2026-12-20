@@ -1,6 +1,6 @@
 # Advisor B: best honest model for Bosch (Project 1, weeks 6 to 8)
 
-> Working draft written by an Opus advisor on 2026-12-20, kept as the evidence behind [../roadmap.md](../roadmap.md). The roadmap wins where they differ. The probe scripts (`b_*.py`) ran from a scratch folder and are not in the repo; WP3 and WP1 rebuild the findings in repo code. I replicated the categorical-column table and the 8% and 6% neighbour rates; the copy analysis is not yet replicated.
+> Working draft written by an Opus advisor on 2026-12-20, kept as the evidence behind [../roadmap.md](../roadmap.md). The roadmap wins where they differ. The probe scripts (`b_*.py`) ran from a scratch folder and are not in the repo; subtasks 6.1 to 6.3 in plan.md rebuild the findings in repo code. I replicated the categorical-column table and the 8% and 6% neighbour rates; the copy analysis is not yet replicated.
 
 Scope: model performance only. No repo file was edited. All probes ran from the scratchpad
 (scripts `b_*.py`, outputs `b_*.out` in the same folder). They read train and valid labels
