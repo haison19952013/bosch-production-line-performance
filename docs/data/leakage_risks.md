@@ -9,13 +9,13 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 
 | # | Risk | Where it bites | Guard | Week | Status |
 |---|---|---|---|---|---|
-| 1 | Columns chosen on all the data | Feature selection | Select inside the training split only | 3, 6 | open |
+| 1 | Columns chosen on all the data | Feature selection | Select inside the training split only | 3, 6 | guarded: every selection is fit per fold; inflation measured in docs/validation_report.md |
 | 2 | Sampling before the split | The 10% working dataset | Score only on the full unsampled holdout | 2 | open |
-| 3 | Time information mixed across the split | Random or stratified CV | Time-ordered split | 6 | open |
+| 3 | Time information mixed across the split | Random or stratified CV | Time-ordered split | 6 | guarded: rolling time-ordered folds; random-split inflation measured in docs/validation_report.md |
 | 4 | `Id` or row order used as a signal | Any feature or split based on `Id` | Check `Id` against the date file; never use `Id` as a feature | 3 | guarded (Id checked) |
 | 5 | Features built from neighbouring parts | Rolling or "previous parts" features | Use only parts earlier in time, from the training side | 5 | open |
 | 6 | Path or station features that exist because of the failure | Station visit flags, path code | Check failure rate by station and path; ablate | 5 | to verify |
-| 7 | Preprocessing fitted on all data | Imputation, scaling, encoding, binning | Fit inside the training split only | 3 | open |
+| 7 | Preprocessing fitted on all data | Imputation, scaling, encoding, binning | Fit inside the training split only | 3 | guarded: levels and encodings are fit per fold (out-of-fold when labels are used) |
 | 8 | Threshold tuned on the test set | Threshold choice | Choose on validation, report on test | 4 | open |
 | 9 | Hyperparameter search on the test set | Optuna | Search on a time-based validation split, evaluate once on the final holdout | 8 | open |
 | 10 | Duplicate or near-duplicate parts across splits | Random splits | Time split; check `Id` uniqueness (done: no duplicates) | 6 | guarded |

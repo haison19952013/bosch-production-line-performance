@@ -1,4 +1,4 @@
-"""Neighbour-in-time features for every labelled part (a benchmark, never the working model).
+"""Neighbour-in-time features for every part (a benchmark, never the working model).
 
 No label is used. Three variants of `src.neighbours.neighbour_features`, with their columns
 prefixed:
@@ -10,7 +10,9 @@ prefixed:
 
 Read docs/data/leakage_risks.md risk 11 before using these.
 
-Writes data/parquet/neighbour_features.parquet (one row per labelled part).
+Writes data/parquet/neighbour_features.parquet (one row per labelled part, all variants) and
+data/parquet/test_neighbour_features.parquet (one row per Kaggle test part, `nb_full_*` only,
+for the submission benchmark).
 
 Usage: uv run python scripts/features/make_neighbour_features.py
 """
@@ -30,10 +32,11 @@ def main() -> None:
     full = pd.concat([lab, kag], ignore_index=True)
     n_lab = len(lab)
 
+    nb_full = neighbour_features(full)
     out = pd.DataFrame({"Id": lab.Id.to_numpy()})
     variants = {
         "lab": (neighbour_features(lab), list(FEATURES[:-1])),
-        "full": (neighbour_features(full).iloc[:n_lab], list(FEATURES)),
+        "full": (nb_full.iloc[:n_lab], list(FEATURES)),
         "shuf": (
             neighbour_features(shuffle_ids_within_start_time(full, SEED)).iloc[:n_lab],
             list(FEATURES[:-1]),
@@ -44,6 +47,12 @@ def main() -> None:
             out[f"nb_{name}_{c}"] = f[c].to_numpy().astype("float32")
     out.to_parquet(PARQUET / "neighbour_features.parquet", index=False)
     print(f"{len(out):,} labelled parts, {out.shape[1] - 1} columns")
+
+    test = pd.DataFrame({"Id": kag.Id.to_numpy()})
+    for c in FEATURES:
+        test[f"nb_full_{c}"] = nb_full[c].iloc[n_lab:].to_numpy().astype("float32")
+    test.to_parquet(PARQUET / "test_neighbour_features.parquet", index=False)
+    print(f"{len(test):,} Kaggle test parts")
 
 
 if __name__ == "__main__":

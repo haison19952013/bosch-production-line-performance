@@ -3,6 +3,7 @@
 | Folder or file | What it holds | Written by |
 |---|---|---|
 | [plan.md](plan.md) | The 24-week plan (static copy of the Google Sheet) | you |
+| [validation_report.md](validation_report.md) | Week 6 deliverable: the same model under random, stratified, single-cut and rolling splits, selection leakage, a leaked encoding, the record-copy leak, and what a Kaggle submission would score | by hand, from the results |
 | [roadmap.md](roadmap.md) | The revised plan from week 6 (2026-12-20): two targets, decisions, test rules, work packages, foundation-model comparison, product design | by hand (Claude, with two Opus advisors) |
 | [advisors/](advisors/) | The two advisor reports behind the roadmap ([model](advisors/model.md), [product](advisors/mlops.md)) and the first plan, now superseded | working drafts |
 | [metric_rationale.md](metric_rationale.md) | Why PR-AUC, MCC, recall at an alert rate and cost (week 2 deliverable) | by hand |

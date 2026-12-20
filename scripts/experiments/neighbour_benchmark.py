@@ -41,22 +41,19 @@ from src.features import (
 from src.fold_data import load_fold_data, score_seeds
 from src.metrics import cost_at, recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
+from src.neighbours import nb_columns
 from src.reporting import md_table
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 SEEDS = (0, 1, 2)
 MIN_COUNT = 100
 N_BOOT = 200
-LAB = ["nb_lab_gap_next", "nb_lab_gap_prev", "nb_lab_dt_next", "nb_lab_group_size"]
-LAB += ["nb_lab_rank_in_group"]
-FULL = [c.replace("lab", "full") for c in LAB] + ["nb_full_strict_gap_next"]
-SHUF = [c.replace("lab", "shuf") for c in LAB]
 CONFIGS = {
     "S": [],
-    "S + lab": LAB,
-    "S + full": FULL,
+    "S + lab": nb_columns("lab"),
+    "S + full": nb_columns("full"),
     "S + strict": ["nb_full_strict_gap_next"],
-    "S + shuffled (control)": SHUF,
+    "S + shuffled (control)": nb_columns("shuf"),
 }
 
 

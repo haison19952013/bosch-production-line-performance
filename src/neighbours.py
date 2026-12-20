@@ -73,3 +73,9 @@ def shuffle_ids_within_start_time(pop: pd.DataFrame, seed: int = 0) -> pd.DataFr
     new[by_random] = sub.Id.to_numpy()[by_id]  # same groups, same Ids, new owners
     out.loc[ok, "Id"] = new
     return out
+
+
+def nb_columns(variant: str) -> list[str]:
+    """Columns of ``neighbour_features.parquet`` for a variant: ``lab``, ``full`` or ``shuf``."""
+    cols = [f"nb_{variant}_{c}" for c in FEATURES[:-1]]
+    return [*cols, "nb_full_strict_gap_next"] if variant == "full" else cols
