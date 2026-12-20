@@ -77,14 +77,20 @@ def sample_where(split: str, pass_pct: int) -> str:
 
 
 def load_features(
-    where: str, cols: list[str], cnt: pd.DataFrame
+    where: str, cols: list[str], cnt: pd.DataFrame, ids: np.ndarray | None = None
 ) -> tuple[pd.DataFrame, np.ndarray, pd.Series]:
     """Features, labels and first-timestamp for the parts matching a SQL ``where`` filter.
 
-    The filter may use ``n`` (train_numeric) and ``s`` (split.parquet). Rows come back ordered
-    by ``Id``: DuckDB gives no row order otherwise, and anything that depends on position
-    (ties in ``t_min``, for example) would change from run to run.
+    The filter may use ``n`` (train_numeric) and ``s`` (split.parquet). With ``ids``, only those
+    parts are kept as well (use ``where="true"`` to select by ``ids`` alone), for example the
+    training or evaluation parts of a rolling fold. Rows come back ordered by ``Id``: DuckDB
+    gives no row order otherwise, and anything that depends on position (ties in ``t_min``, for
+    example) would change from run to run.
     """
+    con = duckdb.connect()
+    if ids is not None:
+        con.register("sel", pd.DataFrame({"Id": np.asarray(ids)}))
+        where = f"({where}) and n.Id in (select Id from sel)"
     q = f"""
         select n.Id, n.Response, s.t_min, {", ".join(cols)}
         from '{(PARQUET / "train_numeric.parquet").as_posix()}' n
@@ -92,7 +98,7 @@ def load_features(
         where {where}
         order by n.Id
     """
-    df = duckdb.connect().execute(q).fetchdf()
+    df = con.execute(q).fetchdf()
     x = cnt.loc[df.Id.to_numpy()].reset_index(drop=True).join(df[cols].astype("float32"))
     return x, df.Response.to_numpy(), pd.Series(df.t_min.to_numpy(), name="t_min")
 
