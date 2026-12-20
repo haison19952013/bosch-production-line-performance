@@ -86,6 +86,7 @@ select Id, station, ts,
         count(*) over w as count
 from visits
 window w as (partition by Id)
+order by ID
 """
 execute_sql(conn, sql, print_result = True)
 
@@ -126,3 +127,99 @@ execute_sql(conn, sql, print_result = True)
 # between 0 and about 12.5. The qualify result has one row
 # per part, and its station equals arg_min(station, ts) from
 # (c) except possibly where the first timestamp is tied.
+
+# 4. Buckets with ntile
+# On the per-part table from 3(b), split parts into 4 groups by time_on_line with ntile(4) over (order by time_on_line). Report count, min and max per group.
+sql = """with part_times as 
+        (select Id, max(ts) - min(ts) as time_on_line
+        from visits
+        group by Id),
+        buckets as 
+        (select Id, time_on_line,
+         ntile(4) over (order by time_on_line) as bucket
+        from part_times)
+select bucket, count(*) as n_parts, min(time_on_line) as min_time, max(time_on_line) as max_time
+from buckets
+group by bucket
+order by bucket
+"""
+execute_sql(conn, sql, print_result = True)
+
+# Check: each group has 12,500 parts (± 1). The groups' ranges do not overlap except at the boundary value.
+
+# Task 5: Running totals
+sql = """
+with part_times as (
+    select Id, 
+    min(ts) as first_ts
+    from visits
+    group by ID
+)
+select floor(first_ts / 100) as bin,
+        count(*) as n_parts,
+        sum(count(*)) over (order by bin) as running_totals
+from part_times
+group by bin
+order by bin
+"""
+execute_sql(conn, sql, print_result = True)
+
+# Task 6: Frames: rows vs range
+sql = """
+select x,
+  sum(x) over (order by x rows between unbounded preceding and current row) as by_rows,
+  sum(x) over (order by x) as by_default
+from (values (1), (2), (2), (3)) t(x)
+"""
+execute_sql(conn, sql, print_result = True)
+sql = """
+select x,
+  avg(x) over w as moving_average
+from range(5) t(x)
+window w as (order by x rows between 2 preceding and current row)
+"""
+execute_sql(conn, sql, print_result = True)
+
+# Task 7: How busy was the line? A `range` frame over time
+sql = """
+with part_times as (
+    select Id, 
+    min(ts) as first_ts
+    from visits
+    group by ID
+)
+select Id,
+      count(*) over (order by first_ts range between 1.0 preceding and 1.0 following) - 1 as cnt_others,
+      first_ts - lag(first_ts) over (order by first_ts, Id) as previous_gap
+from part_times
+"""
+execute_sql(conn, sql, print_result = True)
+
+# Task 8:  Wide date table to timing features
+# - (a) Pivot `visits` into one row per part and two date columns per station, named like `L0_S0_D0, L0_S0_D1`, both holding the station's `ts`:
+
+#   ```sql
+#   pivot (select Id, station || '_D' || k as col, ts from visits, range(2) r(k))
+#   on col using first(ts) group by Id
+#   ```
+sql = """
+pivot (select Id, station || '_D' || k as col, ts from visits, range(2) r(k))
+on col using first(ts) group by Id
+"""
+
+# - (b) Save it to `work/data/date_wide.parquet`.
+df = execute_sql(conn, sql, print_result = True)
+df.to_parquet("data/date_wide.parquet")
+
+sql = """
+with unpivot_tab as (
+      select *,
+            cast(regexp_extract(feature, '_S(\d+)_', 1) as int) as station,
+      from (unpivot read_parquet('data/date_wide.parquet') on columns(* exclude (Id)) into name feature value ts)
+)
+select Id, station, min(ts) as min_ts,
+      min_ts - lag(min_ts) over (partition by Id order by min_ts, station) as dt_prev
+from unpivot_tab
+group by Id, station
+"""
+execute_sql(conn, sql, print_result = True)
