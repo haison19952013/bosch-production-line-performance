@@ -4,6 +4,8 @@
 
 **Source:** this file is a static copy of the Google Sheet "ML production experience plan: 24-week tracker", exported on 10 Dec 2026. Track status, hours and ratings in the sheet. If you change the plan in the sheet, this copy goes stale.
 
+**Revised 20 Dec 2026 (this copy only; the sheet needs the same changes):** Project 1 from week 6, the overlapping parts of Phase 2 (weeks 11, 12, 13 and 15) and section 10 were rewritten after two advisor reviews. The two targets are now explicit: (1) build ML engineering skills by making Bosch an end-to-end product with MLOps components, and (2) get the best honest model. The reasons, work packages, hours and test rules are in [roadmap.md](roadmap.md). Weeks 1 to 5 and everything after week 16 are unchanged.
+
 **Assumptions (from the sheet's Summary tab; change them there):**
 - Plan start: Thursday 10 Dec 2026 (week 1, restarted from 26 Oct 2026). Week 24 starts 20 May 2027.
 - 8 planned hours a week, 192 in total, 64 per phase.
@@ -112,13 +114,13 @@ If two weeks are lost, cut week 19 and the depth of week 12, not the P0 weeks.
 - **Why realistic:** severe imbalance, thousands of sparse anonymized features organized by line and station, a time order, and a real trade-off between missed failures and extra inspection. Bosch is also one of your target employers.
 - **ML formulation:** binary classification, failure = 1. Time-ordered split with a later holdout, evaluated on unsampled data. Threshold chosen on validation by cost or by MCC and reported on test.
 - **Baseline:** majority class, logistic regression on station-level summaries, and a default XGBoost.
-- **Feature engineering:** counts of non-null measurements per line and station, simple summaries per station, which stations the part visited, first and last timestamps, time on the line and between stations. Columns chosen inside the training split only.
-- **Model selection:** logistic regression, XGBoost and LightGBM, with class weights and downsampling compared, and Optuna on a time-based validation split.
-- **Evaluation:** PR-AUC, MCC at the chosen threshold, recall at a fixed alert rate, expected cost, calibration, and bootstrap intervals.
+- **Feature engineering:** counts of non-null measurements per line and station, simple summaries per station, which stations the part visited, first and last timestamps, time on the line and between stations. Columns chosen inside the training split only. (Weeks 3 to 5 found that only the route flag and the route counts help; revised: add the 18 multi-valued categorical columns, mainly `L3_S32_F3854`, with codes fitted on train.)
+- **Model selection:** logistic regression, XGBoost and LightGBM, with class weights and downsampling compared, and Optuna on a time-based validation split. Revised: the working model is XGBoost on the route flag, route counts and categorical columns, selected on rolling time-ordered folds; Optuna and LightGBM are optional; a pretrained NVIDIA tabular foundation model (Kumo Tabular, then Kumo Relational) is compared against it in a time-boxed 5 hours.
+- **Evaluation:** PR-AUC, MCC at the chosen threshold, recall at a fixed alert rate, expected cost, calibration, and bootstrap intervals (by part and by time block). Test was viewed for earlier reports, so the final number comes from one locked run of a pre-registered pipeline, next to the pooled fold estimate.
 - **Error analysis:** by line, station path and time period. Read the worst misses. Check which stations stay important across time-based folds.
-- **Deploy, monitor, retrain:** not deployed. The deployment practice happens in Project 2.
-- **Be able to explain:** why PR-AUC, MCC and recall at an alert rate; how sampling and selection leakage inflate scores; why time-ordered splits; how downsampling changes calibration; what importance shows and hides on correlated, anonymized features.
-- **Honest limit:** features are anonymized, so you cannot reason about the physics, and the data comes from a 2016 competition that many people have worked on. The rigor of your validation is what stands out. Do not claim causes.
+- **Deploy, monitor, retrain:** revised: built as an end-to-end product on one machine: a shared feature function, a train command that saves a versioned bundle, a batch scorer, a FastAPI service with a parity test, CI on synthetic data, a registry file with promote and rollback, drift and calibration monitoring, and a replay of the time order that compares retraining policies. Docker, cloud, Spark and the MLflow registry stay in Project 2.
+- **Be able to explain:** why PR-AUC, MCC and recall at an alert rate; how sampling and selection leakage inflate scores; why time-ordered splits; how downsampling changes calibration; what importance shows and hides on correlated, anonymized features; how record copies under consecutive `Id`s inflate Kaggle-style scores and why they are not a production signal.
+- **Honest limit:** features are anonymized, so you cannot reason about the physics, and the data comes from a 2016 competition that many people have worked on. The rigor of your validation is what stands out. Do not claim causes. Part-level signal covers only a minority of failures (about 20% to 25% found so far); say so.
 
 ### Project 2 (weeks 9 to 16): Backblaze fleet failure prediction and pipeline
 
@@ -156,7 +158,7 @@ If two weeks are lost, cut week 19 and the depth of week 12, not the P0 weeks.
 
 | Phase | Weeks | Focus | Planned hours |
 |---|---|---|---|
-| 1: Manufacturing classification | 1 to 8 | Project 1 (Bosch): imbalance, XGBoost, features, leakage, importance | 64 |
+| 1: Manufacturing classification | 1 to 8 | Project 1 (Bosch): imbalance, XGBoost, features, leakage, importance, an end-to-end product core, a foundation-model comparison (revised 20 Dec: needs about 49 must-do hours, see [roadmap.md](roadmap.md); the slack before week 6 and extra hours cover the difference) | 64 |
 | 2: Fleet pipeline and production | 9 to 16 | Project 2 (Backblaze): Spark, MLflow, serving, Docker, CI, drift, retraining, cloud | 64 |
 | 3: Sensor/anomaly and interviews | 17 to 24 | Project 3 (C-MAPSS), Akselos evaluation and rollout proposal, system design, portfolio, applications | 64 |
 
@@ -256,12 +258,14 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 
 #### Week 6 (starts 2027-01-14)
 
-- **Theory:** Time-ordered validation, how leakage inflates scores, and why neighboring parts in time share information (production batches). The selection trap: choosing columns on all the data before splitting.
-- **Practice:** Leakage lab: choose the top 50 columns on the whole dataset, then validate, and measure how much the score rises compared with choosing inside the training split. Then add a deliberately leaked feature and detect it.
-- **Project:** Compare random, stratified and time-ordered splits on the Bosch model and quantify the score drop between them. Start downloading the first Backblaze quarter in the background.
+*Revised 20 Dec 2026. Before this week (the slack from 20 Dec to 13 Jan), do work packages WP1 to WP3 and the first part of WP2 from [roadmap.md](roadmap.md): the rolling-fold harness and test guard, the categorical-columns build step, the training regime and operating point, the neighbour-copy benchmark, and the feature core, train command and batch scorer of the product. This week assumes they exist.*
+
+- **Theory:** Time-ordered validation, how leakage inflates scores, and why neighboring parts in time share information (production batches). The selection trap: choosing columns on all the data before splitting. Record copies under consecutive `Id`s (leakage risk 11) and why a random split lets a model use them.
+- **Practice:** Leakage lab: choose the top 50 columns on the whole dataset, then validate, and measure how much the score rises compared with choosing inside the training split. Then add a deliberately leaked feature and detect it. Suggested: use the `Id`-neighbour copy finding as the leak you detect. (Yours.)
+- **Project:** Validation report (WP5): the working model S and the neighbour benchmark N under a random, a stratified, a time-ordered single-cut and a rolling time-ordered split, with the inflation of each against the rolling estimate; the selection-leakage demonstration on Bosch; the neighbour copy table with its Id-shuffle control. In the product (WP2): synthetic Bosch-like data, a GitHub Actions workflow (ruff, pytest, an end-to-end smoke test, a check that no data or model files are tracked). Start the first Backblaze quarter download in the background only after checking its size (poor network).
 - **Interview:** Answer aloud: "How do you detect data leakage?" Use the lab as your example.
-- **Deliverable:** Validation report with the score drop between random and time-ordered splits, and the selection-leakage demonstration.
-- **Done when:** The report shows the same model under at least three split schemes, with the difference quantified and the selection-leakage inflation measured.
+- **Deliverable:** Validation report (`docs/validation_report.md`) with the score drop between random and time-ordered splits for both models, and the selection-leakage demonstration; CI green on a push.
+- **Done when:** The report shows the same model under at least three split schemes (four here), with the difference quantified and the selection-leakage inflation measured; the model with `Id`-neighbour features inflates far more under a random split than the part-only model does, or the report says it did not.
 - **Resources:** scikit-learn documentation: the cross-validation pitfalls section on data leakage, and `TimeSeriesSplit`.
 - **Materials:**
   - [ ] Documentation: [scikit-learn: TimeSeriesSplit](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html). Time-ordered cross-validation splits, where each test set comes after its training set.
@@ -273,10 +277,10 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 
 - **Theory:** Gain and split importance, permutation importance, SHAP values, and why correlated features make each of them misleading.
 - **Practice:** On a toy dataset with two correlated features, compute all three importances and show where they disagree.
-- **Project:** Compute the three importances on the Bosch model and check how stable the top 20 features are across time-based folds. Aggregate importance by line and station. Write a short note, as a process engineer would need it, on which stations stand out and what the data cannot tell you about cause.
+- **Project:** Compute the three importances on the working model and check how stable the top 20 features are across the rolling time-based folds (WP6). Aggregate importance by line and station, with any neighbour features as their own non-station group. Write a short note, as a process engineer would need it, on which stations stand out and what the data cannot tell you about cause. Foundation-model comparison (WP4, 5 hours, time-boxed): score the same folds with NVIDIA Kumo Tabular on the roughly 70 columns of the working model (context of at most 60,000 rows, odds correction applied), and optionally Kumo Relational; record go or no-go with numbers, wall time, hardware and download size (see [roadmap.md](roadmap.md) section 5 and section 10 below). In the product: the FastAPI service with an API-versus-batch parity test (WP2).
 - **Interview:** Answer aloud: "How do you determine feature importance, and what are its limits?"
-- **Deliverable:** Interpretation notebook with the correlated-feature demonstration and a station-level importance summary.
-- **Done when:** You can describe one case where built-in importance gave the wrong picture, and show how many of the top 20 features survive across folds.
+- **Deliverable:** Interpretation notebook with the correlated-feature demonstration and a station-level importance summary; the foundation-model note in PROGRESS.md; a service that returns the same score as the batch scorer for 200 sampled parts.
+- **Done when:** You can describe one case where built-in importance gave the wrong picture, and show how many of the top 20 features survive across folds; the foundation-model note answers the limits table one by one; the API and batch scores agree.
 - **Resources:** SHAP documentation; scikit-learn documentation: Permutation feature importance.
 - **Materials:**
   - [ ] Documentation: [scikit-learn: permutation_importance](https://scikit-learn.org/stable/modules/generated/sklearn.inspection.permutation_importance.html). Permutation importance computed on held-out data.
@@ -286,10 +290,10 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 
 - **Theory:** Hyperparameter search with early stopping on large imbalanced data, bootstrap confidence intervals, and reading learning curves.
 - **Practice:** Write a bootstrap that resamples parts (or blocks of time) and returns an interval for PR-AUC and MCC.
-- **Project:** Tune with Optuna and early stopping on a time-based validation split. Evaluate once on the final later-in-time holdout. Do error analysis by line, station path and time period, and read the worst misses. Write the model card and the one-page case study.
+- **Project:** Revised (WP7): if time, a small Optuna search (at most 40 trials, early stopping on an inner later-in-time slice, objective pooled PR-AUC on the rolling folds). Fit the final model on train plus valid with the pre-registered settings and run the locked one-shot test once (`final_test.md` is written once; the pooled fold estimate is reported next to it). Do error analysis by line, station path, categorical value and time period, and read the worst misses and the most confident false alarms. Write the model card (prevalence per period, prediction moment, that test was viewed, intervals, calibration, slices, limits) and the one-page case study, whose headline is the validation story: what was leakage, what survived a time-ordered split, how much the random split inflated scores. Product: a runbook entry for restart and rollback.
 - **Interview:** Mock interview 1 (45 minutes): classification, imbalance, XGBoost, leakage. Run it with a peer or an AI interviewer, and record it.
-- **Deliverable:** Project 1 repository, case study, model card. **Checkpoint 1.**
-- **Done when:** You answer every self-test question due by week 8 aloud without notes, and your average rating is at or above the pass mark.
+- **Deliverable:** Project 1 repository (including the product core), case study, model card, locked final test report. **Checkpoint 1.**
+- **Done when:** You answer every self-test question due by week 8 aloud without notes, and your average rating is at or above the pass mark; a fresh clone plus the documented commands rebuilds the data files, trains the bundle and scores a batch.
 - **Resources:** Optuna documentation (pruning and early stopping); "Model Cards for Model Reporting" (Mitchell et al.) for the structure.
 - **Materials:**
   - [ ] Documentation: [Optuna: Efficient optimization algorithms](https://optuna.readthedocs.io/en/stable/tutorial/10_key_features/003_efficient_optimization_algorithms.html). Covers samplers and pruners. Pruning automatically stops unpromising trials early.
@@ -326,8 +330,8 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 #### Week 11 (starts 2027-02-18)
 
 - **Theory:** Experiment tracking, model registry and reproducibility. Training on downsampled negatives: why it changes calibration and how to correct it.
-- **Practice:** Log three runs to MLflow with parameters, metrics and artifacts, then compare them in the UI. Download the second Backblaze quarter in the background.
-- **Project:** Train XGBoost on a time-ordered split (earlier weeks train, later weeks validate) with negatives downsampled and probabilities corrected. Compare it with a logistic baseline and a rule on one SMART counter, for example reallocated sectors (check the column list). Turn the training code into a config-driven pipeline and register the best model.
+- **Practice:** Revised 20 Dec 2026: MLflow tracking (three runs compared in the UI) is done on Bosch (WP8), so spend this on the MLflow Model Registry: aliases, promotion and rollback by alias, and a fresh-clone reproduction. Download the second Backblaze quarter in the background.
+- **Project:** Train XGBoost on a time-ordered split (earlier weeks train, later weeks validate) with negatives downsampled and probabilities corrected. Compare it with a logistic baseline and a rule on one SMART counter, for example reallocated sectors (check the column list). Reuse the Bosch config-driven train command and bundle pattern, replace the Bosch `registry.json` with the MLflow Model Registry, and register the best model.
 - **Interview:** Answer aloud: "How do you version models and data?"
 - **Deliverable:** Reproducible training pipeline with MLflow tracking, baselines and a registered model.
 - **Done when:** A fresh clone plus one command reproduces the registered model's metrics within noise, and the report shows PR-AUC and drives caught per 100 alerts for the model and both baselines.
@@ -339,7 +343,7 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 
 - **Theory:** Testing data and ML code: schema checks, leakage guards, metric regression tests.
 - **Practice:** Write pytest tests for the feature functions and the metric code, using small fixture tables.
-- **Project:** Refactor the repository into a package. Add tests for schema (columns missing or renamed between quarters), for leakage (no feature uses data after the prediction day), for label censoring, and a metric regression test. Add ruff and pre-commit.
+- **Project:** Revised 20 Dec 2026: the package layout, ruff and the Bosch test gates (parity, as-of leakage, reproducibility, metric regression) already exist, so reuse them and focus on what Backblaze adds: tests for schema (columns missing or renamed between quarters), for label censoring and for the 30-day follow-up rule. Add pre-commit if not yet done.
 - **Interview:** Start applying: 2 to 3 roles a week from the Applications tab. Rewrite the CV so each ML bullet states what you did, the data, the metric and the result.
 - **Deliverable:** Tested package, CV version 2.
 - **Done when:** Tests run in under a minute locally, and every ML bullet on the CV names a metric and a validation scheme.
@@ -350,7 +354,7 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 
 - **Theory:** Batch vs online inference, training-serving skew, latency and freshness requirements, and what to cache.
 - **Practice:** Build a small FastAPI endpoint with pydantic input validation and a health check.
-- **Project:** Write a daily batch scoring job that reads the newest day's snapshot, builds features and writes scores to Parquet, and an API that returns one drive's score and top three SHAP reasons from the registered model.
+- **Project:** Write a daily batch scoring job that reads the newest day's snapshot, builds features (in PySpark, with a parity test against pandas) and writes scores to Parquet, and an API that returns one drive's score and top three SHAP reasons from the registered model. Revised 20 Dec 2026: start from the Bosch API and batch-scorer skeleton and its parity test; the freed time goes to the Spark job and the SHAP reasons.
 - **Interview:** Answer aloud: "Would you serve this model in batch or online, and why?"
 - **Deliverable:** Batch scoring job and API serving the registered model.
 - **Done when:** The API returns the same score as the batch job for ten sampled drives.
@@ -376,7 +380,7 @@ Each week has the same shape: Theory (1 h), Practice (1.5 h), Project (4.5 h), I
 
 - **Theory:** Data drift and concept drift, PSI and KS tests, null-rate monitoring when the column set changes between periods, and monitoring when true outcomes arrive 30 days late.
 - **Practice:** Compute PSI and KS for each feature between two samples on data where you inject a known shift, and check the thresholds you chose.
-- **Project:** Build a monitoring job that compares each scoring batch with the training data and reports feature drift, score drift and null rates per SMART column. Run it on the second quarter, which has real fleet and schema changes, and note what drifted.
+- **Project:** Build a monitoring job that compares each scoring batch with the training data and reports feature drift, score drift and null rates per SMART column. Run it on the second quarter, which has real fleet and schema changes, and note what drifted. Revised 20 Dec 2026: reuse the Bosch monitoring library and replay (WP8: PSI, KS effect sizes, fill rates, observed over expected calibration, retraining-policy comparison) and spend the time on the real quarter-to-quarter drift and on 30-day delayed performance.
 - **Interview:** Answer aloud: "Model performance dropped after deployment. What do you do?"
 - **Deliverable:** Monitoring job and a drift report on the second quarter.
 - **Done when:** The report names the features and drive models that drifted between the quarters, and the job stays quiet on a held-out slice of the training quarter.
@@ -586,16 +590,16 @@ Move only when the experience delta is clear: a role that gives you real data, p
 
 ## 10. Optional investigations
 
-Added 10 Dec 2026 in this copy only; add it to the sheet too. These take no hours from the P0 weeks. Do one only when you have spare time, and cap each at the time-box below. They are not part of the 192 planned hours and not part of any checkpoint.
+Added 10 Dec 2026 in this copy only; add it to the sheet too. These take no hours from the P0 weeks. Do one only when you have spare time, and cap each at the time-box below. They are not part of the 192 planned hours and not part of any checkpoint. (Exception since 20 Dec 2026: the NVIDIA foundation-model comparison below is now in Project 1, week 7.)
 
 ### Kumo Tabular (NVIDIA) on the Bosch problem
 
 - **Source:** https://docs.nvidia.com/sdgm/structured-data-models/models/kumo-tabular
 - **What the page says it is:** a pretrained in-context model for classification and regression on one table. It needs no training, tuning or feature engineering: you give it labeled context rows and unlabeled query rows plus a target column, and it returns class probabilities. It handles numeric and categorical features and missing values. Weights are public on Hugging Face (OpenMDW-1.1), and it can run through a library or a container. It was pretrained only on synthetic tables.
 - **Question:** is it suitable for Bosch production line failure prediction, either as a competitor to XGBoost or as a cheap baseline?
-- **Why it is not a P0 topic:** the plan's "Do not learn now" list excludes new deep architectures. Treat this as a comparison against your own XGBoost, not as a new skill. It also needs a working XGBoost result first.
-- **When:** after week 8 (Project 1 done, so you have a time-ordered holdout and a baseline to beat). Earliest after Checkpoint 1.
-- **Time-box:** 3 hours to a go or no-go. Write the conclusion in `PROGRESS.md`.
+- **Status (revised 20 Dec 2026):** moved into Project 1 as work package WP4 (week 7), no longer optional or after Checkpoint 1. The user asked for a method other than XGBoost, which "everyone has already applied" to Bosch. It is still a comparison against your own working model, not a new skill to master, and it needs the fixed rolling folds and the working feature set first (roughly 70 columns, under the 100-column limit).
+- **Second candidate:** Kumo Relational ([page](https://docs.nvidia.com/sdgm/structured-data-models/models/kumo-relational), about 30M parameters): predicts a target from rows linked through keys without flattening them, and each row may only see records available at its prediction time. Its row, table and column limits and whether it needs a hosted service are on other pages; read them first. Optional, 1.5 hours.
+- **Time-box:** 5 hours in all (0.5 survey and speed check, 1.5 setup, 2 scoring the folds, 1 write-up) to a go or no-go. Write the conclusion in `PROGRESS.md`. Stop at the survey if scoring one fold block is impractically slow on this machine.
 
 **Questions to answer from the docs (the page's limits against this data):**
 
@@ -611,8 +615,8 @@ Added 10 Dec 2026 in this copy only; add it to the sheet too. These take no hour
 
 **Method (if you go ahead):**
 
-1. Build the 100-column feature set from the training split only, and a context of up to 60,000 training parts.
-2. Score the same time-ordered holdout used for XGBoost, on unsampled data.
+1. Build the feature set (up to 100 columns; the working model's roughly 70 columns) from the training split only, and a context of up to 60,000 training parts.
+2. Score the same rolling time-ordered folds used for XGBoost, on unsampled data.
 3. Compare PR-AUC, MCC at a threshold chosen on validation, recall at a fixed alert rate and calibration, with bootstrap intervals.
 4. Record cost: wall time, hardware, download size.
 

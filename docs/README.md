@@ -3,6 +3,8 @@
 | Folder or file | What it holds | Written by |
 |---|---|---|
 | [plan.md](plan.md) | The 24-week plan (static copy of the Google Sheet) | you |
+| [roadmap.md](roadmap.md) | The revised plan from week 6 (2026-12-20): two targets, decisions, test rules, work packages, foundation-model comparison, product design | by hand (Claude, with two Opus advisors) |
+| [advisors/](advisors/) | The two advisor reports behind the roadmap ([model](advisors/model.md), [product](advisors/mlops.md)) and the first plan, now superseded | working drafts |
 | [metric_rationale.md](metric_rationale.md) | Why PR-AUC, MCC, recall at an alert rate and cost (week 2 deliverable) | by hand |
 | [data/](data/) | What the data is: [description](data/data_description.md), [dictionary](data/data_dictionary.md), [numeric profile](data/profile_numeric.md), [leakage risks](data/leakage_risks.md), [selected columns](data/selected_columns.csv) | by hand, or by a script (dictionary, profile, selected columns) |
 | [results/](results/) | Numbers and figures from experiments: baselines, prevalence experiment, station and timing features, route analysis. Regenerate by running the script named at the top of each file. | scripts, do not edit by hand |

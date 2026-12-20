@@ -1,10 +1,10 @@
 # Bosch production line failure prediction
 
-Project 1 of a 24-week ML plan ([docs/plan.md](docs/plan.md), weeks 1 to 8). The plan is a static copy of a Google Sheet; status lives in the sheet, not here. Read the matching week in the plan before starting work on it.
+Project 1 of a 24-week ML plan ([docs/plan.md](docs/plan.md), weeks 1 to 8). The plan is a static copy of a Google Sheet; status lives in the sheet, not here. Read the matching week in the plan before starting work on it. From week 6 the work follows [docs/roadmap.md](docs/roadmap.md) (revised 2026-12-20); it wins where it differs from the older text.
 
 ## Goal
 
-Predict which parts fail the final quality check (`Response = 1`, about 0.58%) from line, station and timing data, and find which stations matter. The aim is defensible rigor on validation, not leaderboard score.
+Predict which parts fail the final quality check (`Response = 1`, about 0.58%) from line, station and timing data, and find which stations matter. Two targets since 2026-12-20: (1) the best model we can build honestly, and (2) an end-to-end product around it with MLOps components, to build ML engineering skills. Defensible rigor on validation comes first; a leaderboard-style score built on leakage does not count.
 
 ## Environment
 
@@ -16,7 +16,7 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 
 - Raw Kaggle CSVs are in `data/`. Each is a folder named like the file, so the path is `data/train_numeric.csv/train_numeric.csv`.
 - Each training table is about 2.8 GB and mostly empty. Never load a whole CSV into pandas. Use DuckDB to convert to Parquet once (keep `Id` and `Response`), then work from Parquet in `data/parquet/`.
-- Skip the categorical file unless everything else is finished.
+- The categorical file is in use (since 2026-12-20): 18 of its 2,140 columns take more than one value and one of them adds signal. Convert it once with DuckDB or pyarrow batches (about 90 s, 53 MB of Parquet), keep `Id`, and fit value codes on the training split only.
 - `data/` is git-ignored. Do not commit data or large artifacts.
 - Feature names are `L{line}_S{station}_F{feature}` (numeric) and `_D` (date). Group by line and station.
 
@@ -25,6 +25,8 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 - Split by time, never randomly, for any reported score. Evaluate on the unsampled holdout; the 10% sample of passed parts is only for fast iteration.
 - Choose columns, thresholds and any fitted preprocessing inside the training split only. Threshold is chosen on validation and reported on test.
 - Metrics: PR-AUC, MCC at the chosen threshold, recall at a fixed alert rate, expected cost, calibration, bootstrap intervals. Never headline accuracy or ROC-AUC. Always state prevalence.
+- Never use `Id`, the `Id` gap to a neighbouring part, or any copy-of-record feature in the working model (leakage risk 11 in `docs/data/leakage_risks.md`). Such features may only appear in a benchmark labelled `dataset_conditional`.
+- The test split has been viewed in earlier reports (weeks 2 to 4, cited in week 3 decisions). Nothing chosen after 2026-12-20 may use it; selection runs on rolling time-ordered folds inside train and valid, and the final number comes from one locked run of a pre-registered pipeline (see the roadmap, section 3).
 - Features are anonymized. Do not claim physical causes.
 - Log progress per week in `PROGRESS.md`, including every sampling, feature-family and modeling decision with its reason.
 
