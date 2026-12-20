@@ -19,7 +19,7 @@ Status: **open** (not yet guarded), **guarded** (a test or rule exists), **to ve
 | 8 | Threshold tuned on the test set | Threshold choice | Choose on validation, report on test | 4 | open |
 | 9 | Hyperparameter search on the test set | Optuna | Search on a time-based validation split, evaluate once on the final holdout | 8 | open |
 | 10 | Duplicate or near-duplicate parts across splits | Random splits | Time split; check `Id` uniqueness (done: no duplicates) | 6 | guarded |
-| 11 | Record copies under consecutive `Id`s | Any feature built from the `Id` gap to the next part in time, or a random split | Never use Id-neighbour features in the working model; keep them as a labelled benchmark; time split keeps copies on one side | 6 | found 2026-12-20, to verify |
+| 11 | Record copies under consecutive `Id`s | Any feature built from the `Id` gap to the next part in time, or a random split | Never use Id-neighbour features in the working model; keep them as a labelled benchmark; time split keeps copies on one side | 6 | confirmed in repo code 2026-12-20; cause unproven |
 
 ## 1. Columns chosen on all the data
 
@@ -87,7 +87,7 @@ Found 2026-12-20 (see [../roadmap.md](../roadmap.md) and [PROGRESS.md](../../PRO
 
 **Consequences:** this is probably what made Kaggle scores high (a random `Id` split puts copies on both sides). A model using it scores well on valid (PR-AUC 0.051 to about 0.2 in a probe) but is not a production signal. Risk 4 stays: never use `Id` as a feature in the working model. The neighbour model is kept only as a labelled benchmark and as the worked leakage example for week 6.
 
-**Guard:** time split (copies share a start time and stay on one side); no Id-gap or copy feature in the working model; any benchmark that uses them is labelled `dataset_conditional` and never served by default. **Status:** to verify what the copies are; a data owner could settle it.
+**Guard:** time split (copies share a start time and stay on one side); no Id-gap or copy feature in the working model; any benchmark that uses them is labelled `dataset_conditional` and never served by default. **Status:** the copies and the signal are confirmed in repo code ([neighbour_copies.md](../results/neighbour_copies.md), [neighbour_benchmark.md](../results/neighbour_benchmark.md)); why they exist is unproven and a data owner could settle it.
 
 ## Detecting leakage after the fact
 

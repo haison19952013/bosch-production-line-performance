@@ -12,7 +12,7 @@ Weeks 1 to 5 gave an honest but weak model: test PR-AUC about 0.014 against a pr
 What the advisors found (what I replicated is marked **R**):
 
 - **Parts near each other in `Id` and time fail far more often (R).** Sorted by first timestamp, then `Id`, a part whose next part has an `Id` at most 3 higher fails at 7.99% in train and 6.02% in valid, against 0.44% and 0.18% for the rest. It holds about 42% of failures. The first plan took this for a legitimate neighbour feature.
-- **It is not a neighbour; it is a copy of the same part's record.** Close-`Id` partners share 99.7% of numeric values and 99.6% of timestamps; the earlier record fails at 8.7%, the later at 0.73%; in 38% to 62% of pairs the later record has timestamps after the earlier part's final check; shuffling `Id`s inside a start-time group removes the signal. So it cannot be known at the prediction moment. This probably explains the high Kaggle scores (random `Id` split). Not replicated by me, from the advisor's probes. Recorded as leakage risk 11.
+- **It is not a neighbour; it is a copy of the same part's record.** Close-`Id` partners share 99.7% of numeric values and 99.6% of timestamps; the earlier record fails at 8.7%, the later at 0.73%; in 38% to 62% of pairs the later record has timestamps after the earlier part's final check; shuffling `Id`s inside a start-time group removes the signal. So it cannot be known at the prediction moment. This probably explains the high Kaggle scores (random `Id` split). Rebuilt in repo code (subtask 6.3: [neighbour_copies.md](results/neighbour_copies.md), [neighbour_benchmark.md](results/neighbour_benchmark.md)) with the same numbers. Recorded as leakage risk 11.
 - **The categorical file helps through one column (R).** It converts in 91 s to 53 MB. Of its 2,140 columns, 18 take more than one value. `L3_S32_F3854` splits the flagged route: values T2 and T4 fail at 26% to 30%, T16 at about 8.5%, T8 at 0.5% to 1.6%, with the same pattern in train and valid. Valid PR-AUC rose from 0.051 to about 0.070 to 0.076 (paired interval +0.012 to +0.036, probe quality).
 - **Not helpful:** delayed-label failure rates (hurt, because the base rate drifts), line-load counts, early stopping and all passes (within noise). "More passes is worse" only happened with the 702 raw columns.
 - **Noise floor:** the same configuration scored 0.0756 and 0.0697 when only the row order changed. Differences below about 0.006 PR-AUC mean nothing until row order is fixed and results are pooled over folds.
@@ -100,7 +100,7 @@ Theory and practice items in the plan, including the leakage lab (suggested: use
 
 ## 9. Uncertainties
 
-- The copy finding comes from the advisor's probes, not rebuilt in repo code yet (subtask 6.3 does that). The "rework log" reading is unproven.
+- The copy finding was rebuilt in repo code in subtask 6.3 and matches the advisor's probes. The "rework log" reading of why the copies exist is unproven.
 - Valid numbers are probe-quality; expect about 0.006 PR-AUC noise. Test expectations are extrapolated.
 - Leaderboard MCC of about 0.5 and "magic feature" history are from memory.
 - Kumo's limits on rows and tables, speed on this machine and the download size are not yet known.
