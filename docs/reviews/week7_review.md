@@ -1,0 +1,136 @@
+# Week 7 review
+
+Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.3 are done. Subtask 7.4 (the NVIDIA model) is planned but on hold until the network is better, so week 7 is not closed yet.
+
+Do the toy demo in section 5 before you read questions 6 to 8 in section 4, because they give away what it should show.
+
+## 1. The "done when" check
+
+| The plan says | Status |
+|---|---|
+| Describe one case where built-in importance gave the wrong picture | Done. `L3_S32_F3850` is 2nd by average gain and 766th of 767 by permutation |
+| Show how many of the top 20 features survive across folds | Done. 2 by permutation, 5 by SHAP, 5 by average gain, 10 by total gain |
+| The training regime and the alert rule are chosen on the folds and recorded | Done, in [PROGRESS.md](../../PROGRESS.md) |
+| The foundation-model note answers the limits table one by one | **On hold.** First answers are in the [plan for 7.4](../foundation_model_plan.md), section 7; the measurements are missing |
+
+## 2. Deliverables
+
+| Subtask | Where | Check |
+|---|---|---|
+| 7.1 Training regime | [training_regime.md](../results/training_regime.md), [raw_columns_retest.md](../results/raw_columns_retest.md), [timing_retest.md](../results/timing_retest.md) | Rules written before each run |
+| New Kaggle files | [kaggle_submission_v2.md](../results/kaggle_submission_v2.md), [with timing](../results/kaggle_submission_v2_timing.md) | Submitted, scores in section 3 |
+| 7.2 Alert rule under drift | [src/operating_point.py](../../src/operating_point.py), [operating_point.md](../results/operating_point.md) | Chosen by the worst block |
+| 7.3 Importance and stability | [src/importance.py](../../src/importance.py), [importance_stability.md](../results/importance_stability.md), [s38_copies.md](../results/s38_copies.md) | The fast evaluator equals XGBoost in the tests |
+| 7.3 Note for a process engineer | [station_note.md](../station_note.md) | No causes claimed |
+| 7.4 NVIDIA comparison | [foundation_model_plan.md](../foundation_model_plan.md) | **On hold.** Nothing downloaded |
+| Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |
+| Interview answer | **Not done. Yours to do.** | Section 5 |
+
+74 tests pass.
+
+## 3. Key numbers
+
+**S now** has 767 columns: the route flag, the route counts, 13 categorical columns and 702 raw numeric columns. It uses 10% of the passes and all failures, 200 trees, learning rate 0.05 and depth 3, and averages three seeds.
+
+On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%):
+
+| Model | PR-AUC | Recall at 1% alerts | Recall at 3% alerts | Cost against flagging nothing |
+|---|---|---|---|---|
+| S after week 6 | 0.0608 | 0.162 | 0.188 | 87.1% |
+| S with the new training setting | 0.0789 | 0.182 | 0.209 | 84.2% |
+| S with the raw columns back (**current**) | 0.0880 | 0.211 | 0.236 | 81.1% |
+
+PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
+
+| Decision (7.1) | Result |
+|---|---|
+| All passes instead of 10%? | No. 0.0776 against 0.0789, at about 9 times the work |
+| Early stopping? | No. Unstable: it stops after 1 to 185 trees |
+| Route failure rate as a feature? | No. -0.0005 (interval -0.0024 to +0.0019) |
+| 702 raw columns? | Yes. +0.0091 (+0.0033 to +0.0152), better in 3 of 4 blocks |
+| 109 timing columns? | No. +0.0018 (+0.0004 to +0.0034), but recall at 3% alerts falls slightly |
+
+**Alert rule (7.2):** flag a part when its corrected probability is at least 1.96% (10/510). It has the lowest cost in the worst block (86.2%) and overall (81.1%). It flags 0.52% of the parts, finds 20.2% of the failures, and 24.0% of the flagged parts fail.
+
+**Kaggle MCC** (late submissions, an external check only):
+
+| File | Private | Public |
+|---|---|---|
+| Week 6 S, MCC-best threshold | 0.190 | 0.175 |
+| New S, cost rule | 0.222 | 0.213 |
+| New S with timing, cost rule | 0.223 | 0.213 |
+| N (record copies, benchmark only) | 0.237 | 0.244 |
+
+**Stations (7.3):**
+
+| Finding | Number |
+|---|---|
+| Special route (S32 without S33) | 0.5% of the parts, 17.2% of the failures |
+| Same route, code T2 or T4, not at S38 | 42.0% fail (495 of 1,179) |
+| Same route, measured at S38 | 0.6% fail (2 of 336), but 98.8% are second records of an earlier part |
+| Parts flagged mainly because of S24 | 21%, 11% and 3% fail in blocks 2, 3 and 4 |
+
+## 4. Be able to explain, without notes
+
+1. **Why did fewer, smaller trees help?** The default setting fits the few, heavily weighted failures too closely. 200 shallow trees with a low learning rate raised PR-AUC from 0.063 to 0.079 on the same columns. (The overfitting reading is likely, not tested.)
+2. **Why do the raw columns help now, when week 6 dropped them?** They were judged under the poor default setting. A feature test is only as good as the training setting behind it.
+3. **Where does 1.96% come from?** A false alarm costs 10 and a missed failure 500, so flagging pays off from 10/(10 + 500). It needs calibrated probabilities, which is why the odds are corrected after downsampling.
+4. **Why not simply flag the top 3%?** A fixed budget keeps inspecting when failures become rare. In block 3 it saved almost nothing (97.6%).
+5. **Why did following the recent failure rate not help?** Labels arrive late, so the rate lags behind the real one.
+6. **How can gain mislead?** It is measured on the training data and counts how useful a split looked there. `L3_S32_F3850` looked 2nd best but changes nothing on later parts.
+7. **How can SHAP mislead?** Average SHAP rewards columns that move every score a little. S29 and S30 lead by SHAP, yet shuffling both costs nothing. It also hides S38, which matters a lot for few parts.
+8. **How can permutation mislead?** Shuffling the route flag costs 0.037, but refitting without it costs nothing: other columns hold the same information. Permutation asks what this fitted model uses, not what is needed.
+9. **Is the instability only noise?** No. Two folds share fewer top-20 columns than two seeds of one fold (6.3 against 11.6 by permutation), so part of it comes from time.
+10. **Is S38 a sign of a good part?** No. Its records are nearly all second records, and 145 of the 169 first records with a known result had failed. It looks like rework or a retest, which is not proven.
+11. **Is the model good?** Better, still limited. It finds 1 failure in 5 and saves 19% of the cost of flagging nothing. Thresholds are within 1 point of the best possible in hindsight, so only a better ranking can improve it.
+
+## 5. To do and record (yours)
+
+- **Toy demo (the plan's practice item):** make a small dataset with two correlated features where only one drives the label. Compute gain, permutation and SHAP, and show where they disagree. Then drop one feature, refit and compare. Together with the station summary, this completes the plan's interpretation notebook.
+- **Interview, aloud, about 2 minutes:** "How do you determine feature importance, and what are its limits?" Suggested order: the three measures and what each one asks, one Bosch example where each misled, the refit check, stability over time, and importance is not cause.
+- **Plan materials:** the scikit-learn page on permutation importance and the SHAP introduction. Tick them in the sheet when read.
+- **Google Sheet:** mark 7.1 to 7.3, and 7.4 as on hold.
+- **Decide (section 7):** the score with and without S38, and the 7.4 rule.
+
+## 6. Things that went wrong or surprised us
+
+- The week 6 decision to drop the raw columns was wrong and was reversed.
+- "More passes is worse" was blamed on the raw columns. It comes from the default XGBoost setting.
+- With a fixed seed, XGBoost still gives different scores for a different number of threads (block 4: 0.076 to 0.082). `n_jobs` is now fixed at 5.
+- S38 looked like the best news in the data until it was checked against the record copies from week 6.
+- The first importance run took 9 minutes. The final one takes about 6, with the same numbers and more analyses.
+
+## 7. Open items and caveats
+
+- **7.4** starts with a 1,000-row check (about 0.3 GB). The decision rule in its plan needs your approval first.
+- **S38 (proposal, your decision):** report the final week 8 score with and without its four columns, because part of the gain (0.0134 PR-AUC) comes from recognizing repeat records.
+- **Raw column list:** it was chosen by fill rate, without labels, on a window that overlaps blocks 1 and 2 and part of block 3. The effect is probably small, but was not measured.
+- **Depth 3** was the shallowest depth tested. Shallower trees are a candidate for 8.1.
+- **Probabilities of flagged parts are too low:** 5% to 10% predicted, 15% to 38% observed. Show them as a rank.
+- **Workload:** the rule flags about 16 to 400 parts per batch of 14,200.
+- **Intervals** resample parts only. The time-block version that the roadmap asks for is not written yet.
+- The alert rule depends on the assumed cost ratio of 1:50.
+- Our test split was not read in week 7. Run the one-shot final test only after 7.4 is decided.
+
+## 8. Rebuild from scratch
+
+```
+uv sync
+uv run python -m src.build                                         # skips files that exist
+uv run python scripts/experiments/training_regime.py               # about 11 minutes
+uv run python scripts/experiments/raw_columns_retest.py
+uv run python scripts/experiments/timing_retest.py
+uv run python scripts/experiments/kaggle_submission_v2.py          # add "timing" for the second version
+uv run python scripts/experiments/operating_point.py               # writes the scores the next two need
+uv run python scripts/experiments/importance_stability.py          # about 6 minutes
+uv run python scripts/experiments/s38_copies.py
+uv run pytest
+```
+
+`src.build` needs the raw CSV files converted first (`--from-csv`).
+
+## 9. Ready for week 8 if
+
+- You can answer section 4 aloud, and the interview answer is recorded.
+- You can say why gain, SHAP and permutation disagree on S29, S30 and the route flag.
+- 7.4 has a go or no-go. The error analysis (8.2) can start before that; the final test (8.3) cannot.

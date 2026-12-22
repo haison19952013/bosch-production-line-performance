@@ -34,12 +34,12 @@ What the advisors found (what I replicated is marked **R**):
 ## 3. Test discipline (new rules)
 
 1. Label test "viewed" in PROGRESS.md and the model card. No choice made after 2026-12-20 may use it.
-2. All selection runs on rolling-origin folds inside train and valid: expanding window, four evaluation blocks at the 40%, 55%, 70% and 85% quantiles of `t_min`, each 15% wide, never sampled. A training part counts only if its `t_max` is earlier than the block start minus one median part duration (3.7), so no label is used before it exists. Same-start-time groups never straddle a boundary. A guard raises if a test `Id` reaches a fitting or selection function.
+2. All selection runs on rolling-origin folds inside train and valid: expanding window, four evaluation blocks at the 40%, 55%, 70% and 85% quantiles of `t_min`, each 15% wide, never sampled. A training part counts only if its `t_max` is earlier than the block start minus one median part duration (4.49 over train and valid), so no label is used before it exists. Same-start-time groups never straddle a boundary. A guard raises if a test `Id` reaches a fitting or selection function.
 3. Valid was read by advisor probes; treat it as one fold block, never as a stand-alone selector.
 4. Keep rule for any feature or setting: the pooled PR-AUC paired-bootstrap interval is above 0 and it is no worse in 3 of 4 blocks. Three seeds with subsampling, scores averaged.
-5. Operating points are fixed before the final run: the theory rule p at least 10/510 on the odds-corrected probability, shifted so the mean prediction matches the trailing failure rate known at scoring time; and a fixed alert budget (top 1% and 3% per batch). The one with the smaller worst-block cost on the folds is primary.
+5. Operating points are fixed before the final run: the theory rule p at least 10/510 on the odds-corrected probability, shifted so the mean prediction matches the trailing failure rate known at scoring time; and a fixed alert budget (top 1% and 3% per batch). The one with the smaller worst-block cost on the folds is primary. **Decided 22 Dec 2026 (7.2):** the theory rule without the shift. It has the lowest worst-block cost (86.2%), and the shift did not help ([operating_point.md](results/operating_point.md)).
 6. Bootstrap by part and by time block (20 blocks); report the wider interval.
-7. Pre-register the final pipeline (commit hash, features, settings, rules) in `docs/final_evaluation_protocol.md`, then run `scripts/experiments/final_test.py` once. It writes `docs/results/final_test.md` and refuses to run if that file exists. Report the pooled fold estimate and the test number side by side.
+7. Pre-register the final pipeline (commit hash, features, settings, rules) in `docs/final_evaluation_protocol.md`, then run `scripts/experiments/final_test.py` once. It writes `docs/results/final_test.md` and refuses to run if that file exists. Report the pooled fold estimate and the test number side by side. Run it only after 7.4 is decided. Proposed 22 Dec 2026, for the user to decide: also report the score without the four `L3_S38` columns, because they mostly mark second records of a part ([s38_copies.md](results/s38_copies.md)).
 
 ## 4. The work, by week
 
@@ -57,6 +57,8 @@ The subtasks sit inside the weeks of [plan.md](plan.md); the exact text, done-wh
 Must items add up to about 53 hours (weeks 6 to 8c, including the submission file), the full product adds about 20 more, and 8.1 up to 2. The model track comes before the product because the product serves the chosen model. If time runs short, drop in this order: 8.1, the second half of 8d, the shrink of 7.3, and the API (8c.2) last. Do the tracking and registry part of 8d before Phase 2 week 11 and the monitoring and replay part before week 15, because the revised weeks 11, 12, 13 and 15 reuse them; if not done by then, that Phase 2 week does it at the original cost.
 
 ## 5. Foundation-model comparison (subtask 7.4)
+
+**On hold since 22 Dec 2026 until the network is better.** [foundation_model_plan.md](foundation_model_plan.md) has the sourced limits, download sizes, steps and decision rule, and replaces the method below where they differ.
 
 **Why:** XGBoost is what everyone has already applied to Bosch. NVIDIA publishes pretrained in-context models for tabular data, so the question is whether one beats the working model, or gives a cheap strong baseline, on our time-ordered folds.
 
@@ -90,7 +92,8 @@ Must items add up to about 53 hours (weeks 6 to 8c, including the submission fil
 ## 7. What counts as a working model, and when to stop
 
 - **Deliverable:** Model S and the bundle that serves it, the pre-registered operating rules, a model card that states the prevalence per period, the prediction moment, that test was viewed, the intervals (part and time-block), the fold spread, calibration, performance by slice (route, categorical value, neither), and the limits (anonymized, 2016 Kaggle data, not deployed).
-- **Honest expectation (guess, not measured):** Model S about PR-AUC 0.02 to 0.03, MCC 0.09 to 0.13, cost 87% to 92% on test. About 75% to 80% of failures carry no part-level signal we have found. Model N on valid reaches PR-AUC about 0.2 and cost about 54%, which is why it is a benchmark and not a model.
+- **Update 22 Dec 2026:** on the rolling folds S now has PR-AUC 0.0880, MCC 0.216 and cost 81.1% at the chosen rule. Prevalence there is 0.616%, so do not compare these directly with the test expectation below, which was written before 7.1.
+- **Honest expectation (guess, not measured, 20 Dec 2026):** Model S about PR-AUC 0.02 to 0.03, MCC 0.09 to 0.13, cost 87% to 92% on test. About 75% to 80% of failures carry no part-level signal we have found. Model N on valid reaches PR-AUC about 0.2 and cost about 54%, which is why it is a benchmark and not a model.
 - **Stop adding to S** when two consecutive candidates fail the keep rule, when 20 tuning trials fail to beat one standard error, or when the fold spread is larger than the gain of every remaining candidate. The foundation-model comparison is the last candidate family.
 - If S stays near MCC 0.1, say so: the main deliverables are then the validation report (inflation measured under each split, the copy leak found and explained), the product, and the foundation-model finding.
 
@@ -103,5 +106,5 @@ Theory and practice items in the plan, including the leakage lab (suggested: use
 - The copy finding was rebuilt in repo code in subtask 6.3 and matches the advisor's probes. The "rework log" reading of why the copies exist is unproven.
 - Valid numbers are probe-quality; expect about 0.006 PR-AUC noise. Test expectations are extrapolated.
 - Leaderboard MCC of about 0.5 and "magic feature" history are from memory.
-- Kumo's limits on rows and tables, speed on this machine and the download size are not yet known.
+- Kumo Tabular: whether its library runs on this Windows machine, and its speed and memory use here, are not yet known. Limits and download sizes are in [foundation_model_plan.md](foundation_model_plan.md).
 - MLflow and FastAPI sizes, and whether the Linux XGBoost wheel pulls a large GPU library (relevant only to Docker), are unverified.
