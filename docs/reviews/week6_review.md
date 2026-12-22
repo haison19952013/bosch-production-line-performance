@@ -43,7 +43,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%):
 | Question | Result |
 |---|---|
 | Do the categorical columns help? | +0.0146 PR-AUC (interval +0.0105 to +0.0196), better in 4 of 4 blocks. Kept. |
-| Do the 702 raw columns help? | -0.0015 (interval -0.0073 to +0.0048), better in 2 of 4 blocks. Dropped. |
+| Do the 702 raw columns help? | -0.0015 (interval -0.0073 to +0.0048), better in 2 of 4 blocks. Dropped. **Reversed in 7.1:** under a better training setting they help ([raw_columns_retest.md](../results/raw_columns_retest.md)). |
 | How much does a random split overstate? | S 1.23x, N 1.67x (ratio of lifts against rolling) |
 | Is the failure rate stable? | No: 0.91%, 0.89%, 0.31% and 0.35% in the four blocks |
 
@@ -61,7 +61,7 @@ Kaggle MCC (late submissions, private and public):
 - It was noticed after the results were seen, on the same folds.
 - The gain is close to the 0.006 that a change of row order alone can cause.
 
-Subtask 7.1 decides, with the final training settings.
+Subtask 7.1 retested it with the final training settings: no gain (-0.0005), so it stays out ([training_regime.md](../results/training_regime.md)).
 
 ## 4. Be able to explain, without notes
 

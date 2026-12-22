@@ -10,6 +10,7 @@ from src.splits import (
     TestSplitUsedError,
     assert_no_test,
     assign_time_split,
+    inner_time_split,
     rolling_folds,
 )
 
@@ -127,3 +128,14 @@ def test_rolling_folds_reject_blocks_past_the_end():
 def test_assert_no_test_raises_on_a_test_part():
     with pytest.raises(TestSplitUsedError):
         assert_no_test(np.array([TRAIN, VALID, TEST]))
+
+
+def test_inner_time_split_is_later_and_purged():
+    rng = np.random.default_rng(0)
+    t_min = rng.uniform(0, 100, 1000)
+    t_max = t_min + rng.uniform(0, 10, 1000)
+    fit, stop = inner_time_split(t_min, t_max, delay=2.0, share=0.15)
+    cut = t_min[stop].min()
+    assert len(stop) == 150
+    assert t_max[fit].max() < cut - 2.0
+    assert not set(fit) & set(stop)

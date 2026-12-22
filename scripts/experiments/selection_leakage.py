@@ -30,6 +30,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 from xgboost import XGBClassifier
 
 from src.bootstrap import interval, paired_bootstrap
+from src.encoding import SMOOTHING, route_failure_rate
 from src.features import (
     SAMPLE_PASS_PCT,
     category_value_counts,
@@ -47,7 +48,6 @@ from src.splits import assert_no_test, load_timeline, rolling_folds
 
 TOP_K = 50
 SMALL_FAILURES = 200
-SMOOTHING = 20
 MIN_COUNT = 100
 SEEDS = (0, 1, 2)
 N_BOOT = 200
@@ -71,34 +71,6 @@ def small_sample(y: np.ndarray, n_fail: int, seed: int) -> np.ndarray:
     fail, ok = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
     n_pass = int(round(n_fail * len(ok) / len(fail)))
     return np.sort(np.concatenate([rng.choice(fail, n_fail, False), rng.choice(ok, n_pass, False)]))
-
-
-def honest_encoding(
-    path: pd.Series, y: pd.Series, train_ids: np.ndarray, rows: np.ndarray, own: bool
-) -> np.ndarray:
-    """Smoothed failure rate of the route, from the training parts only.
-
-    ``rows`` are the Ids to encode. For training rows (``own=True``) it is out-of-fold: the
-    training parts are split into 5 folds by a hash of ``Id`` and a row is encoded from the other
-    four, so its own label never enters its value (a leave-one-out encoding does leak, in
-    reverse: it is lower exactly when the part's own label is 1). For evaluation rows the
-    statistics of all the training parts are used.
-    """
-    tr = pd.DataFrame({"path": path.loc[train_ids].to_numpy(), "y": y.loc[train_ids].to_numpy()})
-    tr["fold"] = (train_ids.astype("int64") * 2654435761 % 5).astype(int)
-    prior = tr.y.mean()
-    s, n = tr.groupby("path").y.sum(), tr.groupby("path").y.size()
-    p = path.loc[rows].to_numpy()
-    ps = pd.Series(p).map(s).fillna(0).to_numpy()
-    pn = pd.Series(p).map(n).fillna(0).to_numpy()
-    if own:
-        fold = (np.asarray(rows).astype("int64") * 2654435761 % 5).astype(int)
-        sk = tr.groupby(["path", "fold"]).y.sum()
-        nk = tr.groupby(["path", "fold"]).y.size()
-        keys = pd.MultiIndex.from_arrays([p, fold])
-        ps = ps - sk.reindex(keys).fillna(0).to_numpy()
-        pn = pn - nk.reindex(keys).fillna(0).to_numpy()
-    return (ps + SMOOTHING * prior) / (pn + SMOOTHING)
 
 
 def main() -> None:
@@ -159,8 +131,8 @@ def main() -> None:
         base_e = pd.concat(
             [d.x_eval[["route_flag"]], d.x_eval.filter(like="cnt_"), d.cat_eval], axis=1
         )
-        te_tr = honest_encoding(path, y_pool, train_ids, d.ids_train, own=True)
-        te_ev = honest_encoding(path, y_pool, train_ids, d.ids_eval, own=False)
+        te_tr = route_failure_rate(path, y_pool, train_ids, d.ids_train, own=True)
+        te_ev = route_failure_rate(path, y_pool, train_ids, d.ids_eval, own=False)
         feats = {
             "S": (None, None),
             "S + route encoding (leaky)": (
