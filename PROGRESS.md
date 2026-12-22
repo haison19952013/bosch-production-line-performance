@@ -6,7 +6,9 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 
 | Week | Status | Notes |
 |---|---|---|
-| 1 | In progress | Project scaffolding done (uv, CLAUDE.md). Next: CSV to Parquet with DuckDB, profiling. |
+| 1 to 6 | Project part done | Review sheets in [docs/reviews/](docs/reviews/). Practice, reading and interview items are tracked in the sheet. |
+| 7 | 7.1 to 7.3 done, 7.4 on hold | 7.4 (NVIDIA model) waits for a better network. Review: [docs/reviews/week7_review.md](docs/reviews/week7_review.md). |
+| 8 | Not started | 8.2 (error analysis) can start now. 8.3 (the one-shot test) waits for the 7.4 decision. |
 
 ## Log
 
