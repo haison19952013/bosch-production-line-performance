@@ -10,11 +10,14 @@ Empty when the part skips the station (dwell empty too).
 Absolute time (`t_min` itself) is deliberately NOT a feature: the test split lies in the
 future, so a model keyed on absolute time cannot carry over.
 
-Writes data/parquet/date_features.parquet.
+Writes data/parquet/date_features.parquet or, with the argument `test`,
+data/parquet/test_date_features.parquet (unlabelled Kaggle test parts). The test file must have the
+same columns in the same order as the train file; the script stops if it does not.
 
-Usage: uv run python scripts/features/make_date_features.py
+Usage: uv run python scripts/features/make_date_features.py [test]
 """
 
+import sys
 import warnings
 
 import numpy as np
@@ -26,8 +29,12 @@ from src.my_dirs import PARQUET
 
 
 def main() -> None:
-    pf = pq.ParquetFile(PARQUET / "train_date.parquet")
-    cols = [c for c in pf.schema_arrow.names if c != "Id"]
+    test = sys.argv[1:] == ["test"]
+    train_columns = pq.ParquetFile(PARQUET / "train_date.parquet").schema_arrow.names
+    pf = pq.ParquetFile(PARQUET / ("test_date.parquet" if test else "train_date.parquet"))
+    if pf.schema_arrow.names != train_columns:
+        raise SystemExit("the test file has different columns from the train file")
+    cols = [c for c in train_columns if c != "Id"]
     groups = group_by_station(cols)
 
     ids, parts = [], []
@@ -48,7 +55,8 @@ def main() -> None:
         parts.append(pd.DataFrame(feats).astype("float32"))
     out = pd.concat(parts, ignore_index=True)
     out.insert(0, "Id", np.concatenate(ids))
-    out.to_parquet(PARQUET / "date_features.parquet", index=False)
+    name = "test_date_features.parquet" if test else "date_features.parquet"
+    out.to_parquet(PARQUET / name, index=False)
     print(f"{len(out):,} parts, {len(groups)} stations, {out.shape[1] - 1} feature columns")
 
 

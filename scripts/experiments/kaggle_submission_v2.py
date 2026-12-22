@@ -8,15 +8,20 @@ unread. `kaggle_submission.py` keeps the week 6 files.
   submission_S71_rule.csv   flagged when the corrected probability is at least 10/510 (cost rule)
   submission_S71_mcc.csv    flagged above the threshold with the best MCC on the rolling folds
 
+With the argument `timing`, 109 timing columns are added: files `submission_S71_timing_*.csv` and
+the report kaggle_submission_v2_timing.md. That version was rejected by the rule in
+timing_retest.py; it is submitted only as an external check.
+
 The report also gives the MCC expected on Kaggle, from four random folds of the train and valid
 parts, because Kaggle's test parts are interleaved in time with the training parts. The Kaggle score
 is an external check and never drives a model choice.
 
 Writes data/submissions/*.csv (git-ignored) and docs/results/kaggle_submission_v2.md.
 
-Usage: uv run python scripts/experiments/kaggle_submission_v2.py   (about 3 minutes)
+Usage: uv run python scripts/experiments/kaggle_submission_v2.py [timing]   (about 3 minutes)
 """
 
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 
@@ -38,6 +43,7 @@ from src.features import (
     load_category_codes,
     load_features,
     load_ids,
+    load_timing,
 )
 from src.fold_data import load_fold_data, score_seeds
 from src.fold_report import COST_FN, COST_FP
@@ -57,9 +63,13 @@ def pool_positions(tl: pd.DataFrame) -> np.ndarray:
     return np.flatnonzero(in_pool.to_numpy())
 
 
-def fold_scores(args: tuple[str, int]) -> tuple[np.ndarray, np.ndarray]:
+def add_timing(x: pd.DataFrame, timing: pd.DataFrame, rows: np.ndarray) -> pd.DataFrame:
+    return pd.concat([x, timing.loc[rows].reset_index(drop=True)], axis=1)
+
+
+def fold_scores(args: tuple[str, int, bool]) -> tuple[np.ndarray, np.ndarray]:
     """Labels and scores of one rolling block or one random fold."""
-    scheme, k = args
+    scheme, k, with_timing = args
     tl = load_timeline()
     folds = rolling_folds(tl)
     ids, labels = tl.Id.to_numpy(), tl.split.to_numpy()
@@ -74,10 +84,13 @@ def fold_scores(args: tuple[str, int]) -> tuple[np.ndarray, np.ndarray]:
     d = load_fold_data(fold, ids, kept_columns(), counts_with_flag(), cand)
     a = pd.concat([d.x_train, d.cat_train], axis=1)
     b = pd.concat([d.x_eval, d.cat_eval], axis=1)
+    if with_timing:
+        timing = load_timing()
+        a, b = add_timing(a, timing, d.ids_train), add_timing(b, timing, d.ids_eval)
     return d.y_eval, score_seeds(a, d.y_train, b, d.scale_pos_weight, n_jobs=5, **SETTING)
 
 
-def score_kaggle_parts(tl: pd.DataFrame) -> tuple[pd.Series, int]:
+def score_kaggle_parts(tl: pd.DataFrame, with_timing: bool) -> tuple[pd.Series, int]:
     """Corrected probability per Kaggle test part, and the number of parts available to fit on."""
     ids, labels = tl.Id.to_numpy(), tl.split.to_numpy()
     pos = pool_positions(tl)
@@ -87,7 +100,11 @@ def score_kaggle_parts(tl: pd.DataFrame) -> tuple[pd.Series, int]:
     levels = fit_category_codes(category_value_counts(fit_ids, columns=cand))
     keep = keep_part_sql(SAMPLE_PASS_PCT, "n")
     x, y, _ = load_features(keep, cols, counts_with_flag(), fit_ids)
-    x = pd.concat([x, load_category_codes(load_ids(keep, fit_ids), levels)], axis=1)
+    ids_fit = load_ids(keep, fit_ids)
+    x = pd.concat([x, load_category_codes(ids_fit, levels)], axis=1)
+    if with_timing:
+        x = add_timing(x, load_timing(), ids_fit)
+        test_timing = load_timing("test_")
     spw = float((len(y) - y.sum()) / y.sum())
     models = [
         XGBClassifier(
@@ -114,6 +131,8 @@ def score_kaggle_parts(tl: pd.DataFrame) -> tuple[pd.Series, int]:
         xt = counts.loc[batch_ids].reset_index(drop=True)
         xt = xt.join(df[cols].astype("float32").reset_index(drop=True))
         xt = pd.concat([xt, cat], axis=1)
+        if with_timing:
+            xt = add_timing(xt, test_timing, batch_ids)
         assert list(xt.columns) == list(x.columns)
         raw = np.mean([m.predict_proba(xt)[:, 1] for m in models], axis=0)
         p = odds_correction(raw, SAMPLE_PASS_PCT / 100, spw)
@@ -123,7 +142,8 @@ def score_kaggle_parts(tl: pd.DataFrame) -> tuple[pd.Series, int]:
 
 def main() -> None:
     t0 = time.time()
-    jobs = [(s, k) for s in ("rolling", "random") for k in range(4)]
+    with_timing = sys.argv[1:] == ["timing"]
+    jobs = [(s, k, with_timing) for s in ("rolling", "random") for k in range(4)]
     with ProcessPoolExecutor(4) as pool:
         out = list(pool.map(fold_scores, jobs))
     y_roll, p_roll = (np.concatenate(v) for v in zip(*out[:4], strict=True))
@@ -134,7 +154,7 @@ def main() -> None:
     }
     print(f"folds done ({time.time() - t0:.0f}s)", flush=True)
 
-    p, n_fit = score_kaggle_parts(load_timeline())
+    p, n_fit = score_kaggle_parts(load_timeline(), with_timing)
     sample = pd.read_csv(raw_csv("sample_submission"))
     assert p.index.is_unique and len(p) == len(sample)
     p = p.loc[sample.Id.to_numpy()]
@@ -144,7 +164,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     rows = []
     for name, thr in thresholds.items():
-        file = f"submission_S71_{name}.csv"
+        file = f"submission_S71_{'timing_' if with_timing else ''}{name}.csv"
         sub = pd.DataFrame({"Id": sample.Id, "Response": (p.to_numpy() >= thr).astype("int8")})
         sub.to_csv(OUT / file, index=False)
         back = pd.read_csv(OUT / file)
@@ -165,11 +185,14 @@ def main() -> None:
                 ),
             }
         )
+    what = "the 702 raw columns, 109 timing columns" if with_timing else "the 702 raw columns"
+    report = "kaggle_submission_v2_timing.md" if with_timing else "kaggle_submission_v2.md"
     text = [
         "# Kaggle submission files after week 7.1 (provisional)",
         "",
-        "Generated by `scripts/experiments/kaggle_submission_v2.py`. Model S with the 702 raw "
-        "columns and the 7.1 setting, fitted on the train and valid parts only "
+        "Generated by `scripts/experiments/kaggle_submission_v2.py`. Model S with "
+        f"{what} and the 7.1 setting, "
+        "fitted on the train and valid parts only "
         f"({n_fit:,} parts); our own test split was not read. {len(p):,} Kaggle parts.",
         "",
         md_table(pd.DataFrame(rows)),
@@ -180,7 +203,7 @@ def main() -> None:
         "rolling folds, so its rolling MCC is slightly optimistic. The Kaggle score is an "
         "external check and never drives a model choice.",
     ]
-    (RESULTS / "kaggle_submission_v2.md").write_text("\n".join(text) + "\n", encoding="utf-8")
+    (RESULTS / report).write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text))
 
 

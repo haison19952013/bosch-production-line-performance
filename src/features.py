@@ -168,6 +168,16 @@ def bucket_paths(codes: pd.Series, train_codes: pd.Series, min_count: int = 100)
     return codes.map(ids).fillna(-1).astype("int16")
 
 
+def load_timing(prefix: str = "") -> pd.DataFrame:
+    """Timing columns per part, indexed by ``Id``: duration, offset, dwell and time per line.
+
+    ``prefix="test_"`` reads the unlabelled Kaggle test parts.
+    """
+    timing = pd.read_parquet(PARQUET / f"{prefix}date_features.parquet").set_index("Id")
+    path = pd.read_parquet(PARQUET / f"{prefix}path_features.parquet").set_index("Id")
+    return timing.join(path.filter(like="line_dur_"))
+
+
 def missing_indicators(x: pd.DataFrame) -> pd.DataFrame:
     """0/1 columns ``na_<column>``: 1 where the value is missing."""
     out = x.isna().astype("int8")

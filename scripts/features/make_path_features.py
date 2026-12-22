@@ -7,10 +7,14 @@ For each part:
   the same route. Rare codes are bucketed later, inside the training split
   (`src.features.bucket_paths`).
 
-Writes data/parquet/path_features.parquet.
+Writes data/parquet/path_features.parquet or, with the argument `test`,
+data/parquet/test_path_features.parquet (unlabelled Kaggle test parts). The test file must have the
+same columns in the same order as the train file; the script stops if it does not.
 
-Usage: uv run python scripts/features/make_path_features.py
+Usage: uv run python scripts/features/make_path_features.py [test]
 """
+
+import sys
 
 import numpy as np
 import pandas as pd
@@ -21,8 +25,12 @@ from src.my_dirs import PARQUET
 
 
 def main() -> None:
-    pf = pq.ParquetFile(PARQUET / "train_date.parquet")
-    cols = [c for c in pf.schema_arrow.names if c != "Id"]
+    test = sys.argv[1:] == ["test"]
+    train_columns = pq.ParquetFile(PARQUET / "train_date.parquet").schema_arrow.names
+    pf = pq.ParquetFile(PARQUET / ("test_date.parquet" if test else "train_date.parquet"))
+    if pf.schema_arrow.names != train_columns:
+        raise SystemExit("the test file has different columns from the train file")
+    cols = [c for c in train_columns if c != "Id"]
     n_groups = len(group_by_station(cols))
 
     parts = []
@@ -36,7 +44,8 @@ def main() -> None:
         feats.insert(0, "Id", df["Id"].to_numpy())
         parts.append(feats)
     out = pd.concat(parts, ignore_index=True)
-    out.to_parquet(PARQUET / "path_features.parquet", index=False)
+    name = "test_path_features.parquet" if test else "path_features.parquet"
+    out.to_parquet(PARQUET / name, index=False)
     print(
         f"{len(out):,} parts, {n_groups} stations, {out.path_code.nunique():,} distinct paths, "
         f"{out.shape[1] - 2} numeric feature columns"

@@ -22,22 +22,21 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 
 from src.bootstrap import interval
-from src.features import category_value_counts, counts_with_flag, fit_category_codes, kept_columns
+from src.features import (
+    category_value_counts,
+    counts_with_flag,
+    fit_category_codes,
+    kept_columns,
+    load_timing,
+)
 from src.fold_data import load_fold_data, score_seeds
 from src.fold_report import boot_ap, summary
 from src.metrics import recall_at_rate
-from src.my_dirs import PARQUET, RESULTS
+from src.my_dirs import RESULTS
 from src.reporting import md_table
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 SETTING = {"n_estimators": 200, "learning_rate": 0.05, "max_depth": 3, "n_jobs": 5}
-
-
-def load_timing() -> pd.DataFrame:
-    """Timing columns per part, indexed by Id."""
-    timing = pd.read_parquet(PARQUET / "date_features.parquet").set_index("Id")
-    path = pd.read_parquet(PARQUET / "path_features.parquet").set_index("Id")
-    return timing.join(path.filter(like="line_dur_"))
 
 
 def run(k: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
