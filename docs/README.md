@@ -6,6 +6,8 @@
 | [validation_report.md](validation_report.md) | Week 6 deliverable: the same model under random, stratified, single-cut and rolling splits, selection leakage, a leaked encoding, the record-copy leak, and what a Kaggle submission would score | by hand, from the results |
 | [roadmap.md](roadmap.md) | The revised plan from week 6 (2026-12-20): two targets, decisions, test rules, work packages, foundation-model comparison, product design | by hand (Claude, with two Opus advisors) |
 | [advisors/](advisors/) | The two advisor reports behind the roadmap ([model](advisors/model.md), [product](advisors/mlops.md)) and the first plan, now superseded | working drafts |
+| [station_note.md](station_note.md) | Week 7: one page for a process engineer on which stations the model relies on, and what the data cannot say | by hand, from the results |
+| [foundation_model_plan.md](foundation_model_plan.md) | Week 7.4: plan for comparing NVIDIA Kumo Tabular with the working model (on hold, nothing downloaded) | drafted by a research subagent |
 | [metric_rationale.md](metric_rationale.md) | Why PR-AUC, MCC, recall at an alert rate and cost (week 2 deliverable) | by hand |
 | [data/](data/) | What the data is: [description](data/data_description.md), [dictionary](data/data_dictionary.md), [numeric profile](data/profile_numeric.md), [leakage risks](data/leakage_risks.md), [selected columns](data/selected_columns.csv) | by hand, or by a script (dictionary, profile, selected columns) |
 | [results/](results/) | Numbers and figures from experiments: baselines, prevalence experiment, station and timing features, route analysis. Regenerate by running the script named at the top of each file. | scripts, do not edit by hand |

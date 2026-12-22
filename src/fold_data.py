@@ -80,6 +80,32 @@ def load_fold_data(
     )
 
 
+def fit_seeds(
+    x_train: pd.DataFrame,
+    y_train: np.ndarray,
+    scale_pos_weight: float,
+    seeds: tuple[int, ...] = (0, 1, 2),
+    **params,
+) -> list[XGBClassifier]:
+    """One XGBoost model per seed.
+
+    ``subsample`` and ``colsample_bytree`` are 0.8 so the seeds give different models (default
+    XGBoost ignores the seed). ``params`` are passed to XGBoost; fix ``n_jobs`` for repeatable
+    scores, because the row sampling depends on the thread count.
+    """
+    return [
+        XGBClassifier(
+            random_state=s,
+            scale_pos_weight=scale_pos_weight,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            enable_categorical=True,
+            **params,
+        ).fit(x_train, y_train)
+        for s in seeds
+    ]
+
+
 def score_seeds(
     x_train: pd.DataFrame,
     y_train: np.ndarray,
@@ -89,29 +115,13 @@ def score_seeds(
     seeds: tuple[int, ...] = (0, 1, 2),
     **params,
 ) -> np.ndarray:
-    """Odds-corrected probabilities from XGBoost averaged over seeds.
+    """Odds-corrected probabilities from XGBoost averaged over seeds (see ``fit_seeds``).
 
-    ``subsample`` and ``colsample_bytree`` are 0.8 so the seeds give different models (default
-    XGBoost ignores the seed). The scores are averaged before the odds correction for the
-    downsampling and the weight (``src.calibration``). ``params`` are passed to XGBoost; fix
-    ``n_jobs`` for repeatable scores, because the row sampling depends on the thread count.
+    The scores are averaged before the odds correction for the downsampling and the weight
+    (``src.calibration``).
     """
-    raw = np.mean(
-        [
-            XGBClassifier(
-                random_state=s,
-                scale_pos_weight=scale_pos_weight,
-                subsample=0.8,
-                colsample_bytree=0.8,
-                enable_categorical=True,
-                **params,
-            )
-            .fit(x_train, y_train)
-            .predict_proba(x_eval)[:, 1]
-            for s in seeds
-        ],
-        axis=0,
-    )
+    models = fit_seeds(x_train, y_train, scale_pos_weight, seeds, **params)
+    raw = np.mean([m.predict_proba(x_eval)[:, 1] for m in models], axis=0)
     return odds_correction(raw, pass_pct / 100, scale_pos_weight)
 
 
