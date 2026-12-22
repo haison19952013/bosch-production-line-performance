@@ -37,6 +37,7 @@ DATE = PARQUET / "train_date.parquet"
 CATEGORICAL = PARQUET / "train_categorical.parquet"
 TEST_NUMERIC = PARQUET / "test_numeric.parquet"  # unlabelled Kaggle test parts
 TEST_CATEGORICAL = PARQUET / "test_categorical.parquet"
+TEST_DATE = PARQUET / "test_date.parquet"
 DATE_SUMMARY = PARQUET / "train_date_summary.parquet"
 TEST_DATE_SUMMARY = PARQUET / "test_date_summary.parquet"  # unlabelled Kaggle test parts
 SPLIT = PARQUET / "split.parquet"
@@ -52,14 +53,16 @@ STEPS: tuple[Step, ...] = (
             raw_csv("train_categorical"),
             raw_csv("test_numeric"),
             raw_csv("test_categorical"),
+            raw_csv("test_date"),
         ),
-        outputs=(NUMERIC, DATE, CATEGORICAL, TEST_NUMERIC, TEST_CATEGORICAL),
+        outputs=(NUMERIC, DATE, CATEGORICAL, TEST_NUMERIC, TEST_CATEGORICAL, TEST_DATE),
         args=(
             "train_numeric",
             "train_date",
             "train_categorical",
             "test_numeric",
             "test_categorical",
+            "test_date",
         ),
         from_csv=True,
     ),
@@ -123,6 +126,20 @@ STEPS: tuple[Step, ...] = (
         SCRIPTS / "features" / "make_path_features.py",
         inputs=(DATE,),
         outputs=(PARQUET / "path_features.parquet",),
+    ),
+    Step(
+        "test_date_features",
+        SCRIPTS / "features" / "make_date_features.py",
+        inputs=(DATE, TEST_DATE),
+        outputs=(PARQUET / "test_date_features.parquet",),
+        args=("test",),
+    ),
+    Step(
+        "test_path_features",
+        SCRIPTS / "features" / "make_path_features.py",
+        inputs=(DATE, TEST_DATE),
+        outputs=(PARQUET / "test_path_features.parquet",),
+        args=("test",),
     ),
     Step(
         "neighbour_features",
