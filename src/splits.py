@@ -90,6 +90,19 @@ def rolling_folds(
     return folds
 
 
+def inner_time_split(
+    t_min: np.ndarray, t_max: np.ndarray, delay: float, share: float = 0.15
+) -> tuple[np.ndarray, np.ndarray]:
+    """Row positions of an earlier fitting part and the latest ``share`` of the rows.
+
+    For early stopping inside a fold's training parts. The same purge as ``rolling_folds``: a
+    fitting row needs ``t_max`` earlier than the slice start minus ``delay``.
+    """
+    t_min, t_max = np.asarray(t_min, dtype="float64"), np.asarray(t_max, dtype="float64")
+    cut = float(np.quantile(t_min, 1 - share))
+    return np.flatnonzero((t_min <= cut) & (t_max < cut - delay)), np.flatnonzero(t_min > cut)
+
+
 def assign_time_split(t_min: pd.Series, train: float = 0.6, valid: float = 0.2) -> pd.Series:
     """Label each part train, valid or test by where its ``t_min`` falls in time.
 

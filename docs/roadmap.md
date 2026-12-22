@@ -14,7 +14,7 @@ What the advisors found (what I replicated is marked **R**):
 - **Parts near each other in `Id` and time fail far more often (R).** Sorted by first timestamp, then `Id`, a part whose next part has an `Id` at most 3 higher fails at 7.99% in train and 6.02% in valid, against 0.44% and 0.18% for the rest. It holds about 42% of failures. The first plan took this for a legitimate neighbour feature.
 - **It is not a neighbour; it is a copy of the same part's record.** Close-`Id` partners share 99.7% of numeric values and 99.6% of timestamps; the earlier record fails at 8.7%, the later at 0.73%; in 38% to 62% of pairs the later record has timestamps after the earlier part's final check; shuffling `Id`s inside a start-time group removes the signal. So it cannot be known at the prediction moment. This probably explains the high Kaggle scores (random `Id` split). Rebuilt in repo code (subtask 6.3: [neighbour_copies.md](results/neighbour_copies.md), [neighbour_benchmark.md](results/neighbour_benchmark.md)) with the same numbers. Recorded as leakage risk 11.
 - **The categorical file helps through one column (R).** It converts in 91 s to 53 MB. Of its 2,140 columns, 18 take more than one value. `L3_S32_F3854` splits the flagged route: values T2 and T4 fail at 26% to 30%, T16 at about 8.5%, T8 at 0.5% to 1.6%, with the same pattern in train and valid. Valid PR-AUC rose from 0.051 to about 0.070 to 0.076 (paired interval +0.012 to +0.036, probe quality).
-- **Not helpful:** delayed-label failure rates (hurt, because the base rate drifts), line-load counts, early stopping and all passes (within noise). "More passes is worse" only happened with the 702 raw columns.
+- **Not helpful:** delayed-label failure rates (hurt, because the base rate drifts), line-load counts, early stopping and all passes (within noise). "More passes is worse" only happened with the 702 raw columns. (Corrected 22 Dec 2026 by subtask 7.1: it comes from the default XGBoost setting and happens without the raw columns too; a gentler setting raises pooled PR-AUC from 0.063 to 0.079. See [training_regime.md](results/training_regime.md).)
 - **Noise floor:** the same configuration scored 0.0756 and 0.0697 when only the row order changed. Differences below about 0.006 PR-AUC mean nothing until row order is fixed and results are pooled over folds.
 - **Test has been viewed** in six reports and cited in week 3 feature decisions. It is a "viewed but not selected-on" holdout from now on.
 
@@ -22,7 +22,7 @@ What the advisors found (what I replicated is marked **R**):
 
 | Decision | Reason |
 |---|---|
-| **Model S** (route flag, route counts, the categorical columns) is the working model. | Everything in it is part-only and known at the final check. |
+| **Model S** (route flag, route counts, the categorical columns, and since 22 Dec 2026 the 702 raw columns, see [raw_columns_retest.md](results/raw_columns_retest.md)) is the working model. | Everything in it is part-only and known at the final check. |
 | **Model N** (adds the `Id`-neighbour features) is a labelled benchmark and the leakage case study, never the default. `legitimacy_class = dataset_conditional`. | The copies are not provably available at the prediction moment. |
 | The categorical file is in, replacing the old "skip it" rule. | Cheap, and it adds signal. |
 | Optuna, LightGBM and raw columns are optional extras. | Probes showed tuning is not where the gain is. |
@@ -65,7 +65,7 @@ Must items add up to about 53 hours (weeks 6 to 8c, including the submission fil
 - **Kumo Tabular** ([page](https://docs.nvidia.com/sdgm/structured-data-models/models/kumo-tabular)): one table, no training or tuning; you give labelled context rows and unlabelled query rows. Pretrained on contexts up to 60,000 rows and up to 100 columns; accuracy may degrade beyond. Three sizes (27M, 61M, 214M parameters). Public weights on Hugging Face (`nvidia/Kumo-Tabular`, OpenMDW-1.1), runnable through the SDM library on CPU or GPU, or as a container. No GPU requirement stated.
 - **Kumo Relational** ([page](https://docs.nvidia.com/sdgm/structured-data-models/models/kumo-relational)): about 30M parameters; predicts a target from rows linked through keys, without flattening, and each row may see only records available at its prediction time. Limits are on another page (check before use).
 
-**Why Model S fits:** the route flag, 51 route counts and 18 categorical columns are about 70 columns, under Kumo Tabular's limit of 100. Relational fits the idea of parts linked to their station visits, but needs the tables built by hand.
+**Why Model S fits:** the route flag, 51 route counts and 18 categorical columns are about 70 columns, under Kumo Tabular's limit of 100. (Since 22 Dec 2026 S also has the 702 raw columns, 767 in total. For Kumo, use at most 100 columns chosen inside each fold's training part, and score XGBoost on the same columns next to the full S.) Relational fits the idea of parts linked to their station visits, but needs the tables built by hand.
 
 **Method:**
 

@@ -81,12 +81,14 @@ def score_seeds(
     scale_pos_weight: float,
     pass_pct: int = SAMPLE_PASS_PCT,
     seeds: tuple[int, ...] = (0, 1, 2),
+    **params,
 ) -> np.ndarray:
     """Odds-corrected probabilities from XGBoost averaged over seeds.
 
     ``subsample`` and ``colsample_bytree`` are 0.8 so the seeds give different models (default
     XGBoost ignores the seed). The scores are averaged before the odds correction for the
-    downsampling and the weight (``src.calibration``).
+    downsampling and the weight (``src.calibration``). ``params`` are passed to XGBoost; fix
+    ``n_jobs`` for repeatable scores, because the row sampling depends on the thread count.
     """
     raw = np.mean(
         [
@@ -96,6 +98,7 @@ def score_seeds(
                 subsample=0.8,
                 colsample_bytree=0.8,
                 enable_categorical=True,
+                **params,
             )
             .fit(x_train, y_train)
             .predict_proba(x_eval)[:, 1]

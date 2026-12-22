@@ -54,7 +54,7 @@ Source: [results/selection_leakage.md](results/selection_leakage.md), part B. Th
 | the same, from the fold's training parts only, out-of-fold in training | 0.0684 | 0.187 |
 
 - **The leak gives +62% PR-AUC in every block**; the honest version gives +12%.
-- **The honest version is a candidate feature.** Against S it gives +0.0077 PR-AUC (interval +0.0045 to +0.0109) and is not worse in 3 of 4 blocks, so it passes the keep rule. Recall at 1% and 3% alerts does not improve, and it was noticed after the results were seen, so week 7.1 decides whether it enters the working model.
+- **The honest version is a candidate feature.** Against S it gives +0.0077 PR-AUC (interval +0.0045 to +0.0109) and is not worse in 3 of 4 blocks, so it passes the keep rule. Recall at 1% and 3% alerts does not improve, and it was noticed after the results were seen, so week 7.1 retested it: under a better training setting the gain disappears (-0.0005, interval -0.0024 to +0.0019), and it stays out ([results/training_regime.md](results/training_regime.md)).
 - **Importance did not reveal it:** the leaky feature took only 3% to 4% of the XGBoost gain. "One dominant feature" is a sign to look for, not a reliable detector.
 - **What does reveal it:** an availability audit (would this value exist at scoring time? no, it uses the part's own label), and rebuilding it with only data from before the block, after which most of the jump disappears.
 - **A trap on the way:** the first honest version used leave-one-out encoding, which scored worse than no feature at all. A leave-one-out value is lower exactly when the part's own label is 1, so the model learns the reverse of the truth. Use out-of-fold encoding.
@@ -85,6 +85,8 @@ Source: [results/kaggle_submission.md](results/kaggle_submission.md). Kaggle's t
 | `submission_N_dataset_conditional.csv` | about 0.26 | 0.23666 | 0.24442 |
 
 The random-split estimates were close (S_rule 0.14 against 0.151; N 0.26 against 0.237), so a random split of the labelled data is the right guide to Kaggle's interleaved split, and the time-ordered folds are the right guide to later production. The MCC-best threshold added about 0.04 over the cost rule for the same model. N beats S by 0.09 to 0.10 because of the record copies (section 5), which a plant would not have at scoring time. The best Kaggle scores (about 0.5, from memory and unverified) are far above all three, which fits their authors using many more copy-based features than the five gap features used here.
+
+**Update 22 Dec 2026 (week 7.1):** the retuned S with the 702 raw columns scored 0.22167 private and 0.21348 public with the cost rule, and 0.22150 and 0.21221 with the MCC threshold. Random folds predicted about 0.235 ([results/kaggle_submission_v2.md](results/kaggle_submission_v2.md)). The tables in this report describe the week 6 version of S.
 
 ## 7. What this means for the project
 
