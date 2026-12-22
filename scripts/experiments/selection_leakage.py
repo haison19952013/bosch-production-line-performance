@@ -29,6 +29,7 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 from xgboost import XGBClassifier
 
+from src.bootstrap import interval, paired_bootstrap
 from src.features import (
     SAMPLE_PASS_PCT,
     category_value_counts,
@@ -49,6 +50,7 @@ SMALL_FAILURES = 200
 SMOOTHING = 20
 MIN_COUNT = 100
 SEEDS = (0, 1, 2)
+N_BOOT = 200
 
 
 def top_columns(x: pd.DataFrame, y: np.ndarray, cols: list[str], k: int) -> list[str]:
@@ -207,6 +209,18 @@ def main() -> None:
         ),
     ]
     b_rows = [row(k, v) for k, v in b_scores.items()]
+
+    # keep rule for the honest encoding, the only version that could enter the working model
+    base, cand = b_scores["S"], b_scores["S + route encoding (honest)"]
+    p_pair = {"S": np.concatenate(base), "honest": np.concatenate(cand)}
+    boot = paired_bootstrap(y, p_pair, {"ap": average_precision_score}, N_BOOT, seed=0)
+    lo, hi = interval(boot[("honest", "ap")] - boot[("S", "ap")])
+    diff = average_precision_score(y, p_pair["honest"]) - average_precision_score(y, p_pair["S"])
+    not_worse = sum(
+        average_precision_score(yk, c) >= average_precision_score(yk, b)
+        for yk, b, c in zip(ys, base, cand, strict=True)
+    )
+    kept = lo > 0 and not_worse >= 3
     text = [
         "# Two leakage demonstrations on Bosch",
         "",
@@ -231,6 +245,10 @@ def main() -> None:
         "evaluation block included. Honest = smoothed mean from the fold's training parts only, "
         f"computed out-of-fold in the training rows (smoothing {SMOOTHING}). Share of XGBoost "
         f"gain taken by the leaky feature per fold: {[f'{g:.0%}' for g in gain_shares]}.",
+        "",
+        f"Keep rule for the honest encoding against S ({N_BOOT} paired bootstrap resamples): "
+        f"{diff:+.4f} ({lo:+.4f} to {hi:+.4f}), not worse in {not_worse} of {len(ys)} blocks, "
+        f"so it {'passes' if kept else 'does not pass'}.",
         "",
         "Signs of a leak (docs/data/leakage_risks.md): one feature dominates the importance, the "
         "score jumps far beyond everything else tried, and the jump vanishes when the feature is "

@@ -23,4 +23,6 @@ Columns shared by the honest and the leaky selection per fold (all failures): [1
 
 Leaky = the mean label of every pool part on the same route, the part itself and the evaluation block included. Honest = smoothed mean from the fold's training parts only, computed out-of-fold in the training rows (smoothing 20). Share of XGBoost gain taken by the leaky feature per fold: ['3%', '3%', '3%', '4%'].
 
+Keep rule for the honest encoding against S (200 paired bootstrap resamples): +0.0077 (+0.0045 to +0.0109), not worse in 3 of 4 blocks, so it passes.
+
 Signs of a leak (docs/data/leakage_risks.md): one feature dominates the importance, the score jumps far beyond everything else tried, and the jump vanishes when the feature is rebuilt with only data that exists at scoring time.
