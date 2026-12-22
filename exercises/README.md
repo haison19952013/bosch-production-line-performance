@@ -9,6 +9,7 @@ Hands-on guides for learning the topics this project needs. Each topic is a fold
 | DuckDB | [duckdb/](duckdb/README.md) | Syntax, window functions, and experiments showing why DuckDB suits wide, sparse tables | 1 to 5 |
 | Metrics | [metrics/](metrics/README.md) | Build precision, recall, MCC, ROC and PR curves from scratch and explain them in plain English | 2 |
 | XGBoost | [xgboost/](xgboost/README.md) | Decision tree, random forest, gradient boosting and XGBoost-style trees in NumPy only | 3 |
+| Leakage | [leakage/](leakage/README.md) | Build three leaks, measure what each adds to the score, and detect them | 6 |
 
 ## How to work through a topic
 
@@ -128,9 +129,7 @@ From the plan; add them when the week arrives.
 
 | Topic | Exercise idea | Plan week |
 |---|---|---|
-| Leakage lab | Select the top 50 columns on all data, then validate, and measure the inflation against selecting inside train | 6 |
 | Importance | Gain, permutation and SHAP on two correlated features, and where they disagree | 7 |
-| Splits | Random, stratified and time-ordered splits on a drifting synthetic series | 6 |
 | Calibration | Class weights and downsampling versus predicted probabilities, reliability curves | 4 |
 | Bootstrap intervals | Resample parts or time blocks for PR-AUC and MCC | 8 |
 | Window features | Per-entity rolling features in DuckDB or Spark, with a parity test against pandas | 5, 10 |

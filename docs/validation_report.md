@@ -54,6 +54,7 @@ Source: [results/selection_leakage.md](results/selection_leakage.md), part B. Th
 | the same, from the fold's training parts only, out-of-fold in training | 0.0684 | 0.187 |
 
 - **The leak gives +62% PR-AUC in every block**; the honest version gives +12%.
+- **The honest version is a candidate feature.** Against S it gives +0.0077 PR-AUC (interval +0.0045 to +0.0109) and is not worse in 3 of 4 blocks, so it passes the keep rule. Recall at 1% and 3% alerts does not improve, and it was noticed after the results were seen, so week 7.1 decides whether it enters the working model.
 - **Importance did not reveal it:** the leaky feature took only 3% to 4% of the XGBoost gain. "One dominant feature" is a sign to look for, not a reliable detector.
 - **What does reveal it:** an availability audit (would this value exist at scoring time? no, it uses the part's own label), and rebuilding it with only data from before the block, after which most of the jump disappears.
 - **A trap on the way:** the first honest version used leave-one-out encoding, which scored worse than no feature at all. A leave-one-out value is lower exactly when the part's own label is 1, so the model learns the reverse of the truth. Use out-of-fold encoding.
