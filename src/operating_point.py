@@ -1,0 +1,50 @@
+"""Turning scores into alerts when the failure rate drifts: label delay, prior shift, alert budget.
+
+Everything here uses only what is known when a batch is scored. A part's label exists once its last
+timestamp is ``delay`` in the past, the same rule as the purge in ``src.splits.rolling_folds``.
+"""
+
+import numpy as np
+
+from src.calibration import logit
+
+
+def trailing_failure_rate(
+    t_max: np.ndarray, y: np.ndarray, now: float, delay: float, window: int
+) -> float:
+    """Failure rate of the ``window`` most recently finished parts whose label is known at ``now``.
+
+    A label is known when ``t_max < now - delay``. NaN when no label is known yet.
+    """
+    known = np.flatnonzero(np.asarray(t_max) < now - delay)
+    if len(known) == 0:
+        return float("nan")
+    order = np.argsort(np.asarray(t_max)[known], kind="stable")
+    return float(np.asarray(y)[known[order[-window:]]].mean())
+
+
+def match_mean(p: np.ndarray, rate: float) -> np.ndarray:
+    """Shift all log-odds by one constant so that the mean probability equals ``rate``."""
+    if not 0 < rate < 1:
+        raise ValueError("rate must be between 0 and 1")
+    z = logit(np.asarray(p, dtype="float64"))
+    lo, hi = -40.0, 40.0
+    for _ in range(80):  # the mean grows with the shift, so bisection finds it
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if (1 / (1 + np.exp(-(z + mid)))).mean() < rate else (lo, mid)
+    return 1 / (1 + np.exp(-(z + (lo + hi) / 2)))
+
+
+def flag_top(p: np.ndarray, share: float) -> np.ndarray:
+    """True for the ``share`` of parts with the highest scores (ties by position)."""
+    p = np.asarray(p, dtype="float64")
+    flag = np.zeros(len(p), dtype=bool)
+    flag[np.argsort(-p, kind="stable")[: int(np.ceil(share * len(p)))]] = True
+    return flag
+
+
+def time_batches(t_min: np.ndarray, n: int) -> np.ndarray:
+    """Batch number 0 to n - 1 by start time, about equal in size; ties stay together."""
+    t_min = np.asarray(t_min, dtype="float64")
+    edges = np.quantile(t_min, np.linspace(0, 1, n + 1)[1:-1])
+    return np.searchsorted(edges, t_min, side="left")
