@@ -1,6 +1,7 @@
 """Week 8.2: where does the working model S fail, and could these columns do better?
 
-Uses the scores of S on the four rolling blocks and the alert rule p >= 10/510. Parts:
+Uses the scores of S on the four rolling blocks and its alert rule
+(docs/results/operating_point.md). Parts:
 
 - results by slice (special route = measured at L3_S32 and not at L3_S33; L1_S24; the rest), by
   lines visited and by block
@@ -13,6 +14,8 @@ Uses the scores of S on the four rolling blocks and the alert rule p >= 10/510. 
 - clustering of failures in time (variance over mean of failures per 500 parts)
 - repeat records among the errors (uses the Id gap, description only, never a feature)
 - the 20 worst misses and the 20 most confident false alarms
+
+Run again in week 8.1 for the new settings of S, with the same method and rules.
 
 Descriptive only: the feature set was closed in 7.1 and nothing here changes S. Test split never
 read. Writes docs/results/error_analysis.md.
@@ -27,10 +30,10 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 from sklearn.model_selection import GroupKFold
 
+from src import working_model as wm
 from src.calibration import theory_threshold
 from src.errors import copy_flags, dispersion
 from src.features import CATEGORICAL, counts_with_flag, load_timing
-from src.fold_data import S_PARAMS, score_seeds, working_model_fold
 from src.fold_report import COST_FN, COST_FP
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
@@ -38,7 +41,7 @@ from src.reporting import md_table
 from src.splits import load_timeline
 
 THRESHOLD = theory_threshold(COST_FP, COST_FN)
-PASS_SHARE, N_SPLITS, WINDOW = 0.10, 5, 500
+N_SPLITS, WINDOW = 5, 500
 SLICES = (
     "special route, code T2 or T4, not at S38",
     "special route, other code, not at S38",
@@ -50,7 +53,7 @@ SLICES = (
 
 def load() -> pd.DataFrame:
     """Every evaluation part with its score, flag, slice, lines visited and repeat status."""
-    df = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet")
+    df = pd.read_parquet(PARQUET / wm.SCORES)
     tl = load_timeline()
     df = df.merge(tl[["Id", "t_min", "t_max"]], on="Id")
     cnt = counts_with_flag().loc[df.Id].reset_index(drop=True)
@@ -58,7 +61,7 @@ def load() -> pd.DataFrame:
     df["code"] = code.L3_S32_F3854.loc[df.Id].fillna("none").to_numpy()
     df["route"] = cnt.route_flag == 1
     df["s24"], df["s38"] = cnt.cnt_L1_S24 > 0, cnt.cnt_L3_S38 > 0
-    df["flag"] = df.p >= THRESHOLD
+    df["flag"] = df.p_alert >= THRESHOLD
     risky = df.code.isin(["T2", "T4"])
     df["slice"] = np.select(
         [df.route & df.s38, df.route & risky, df.route, df.s24],
@@ -82,23 +85,23 @@ def load() -> pd.DataFrame:
 
 def hindsight(k: int) -> pd.DataFrame:
     """Out-of-fold scores of S refitted with labels of block ``k``, parts off the route only."""
-    d = working_model_fold(k)
-    a = pd.concat([d.x_train, d.cat_train], axis=1)
-    b = pd.concat([d.x_eval, d.cat_eval], axis=1)
+    d = wm.load_fold(k)
+    a, b = wm.matrices(d)
     keep_a, keep_b = (a.route_flag == 0).to_numpy(), (b.route_flag == 0).to_numpy()
     a, b = a[keep_a].reset_index(drop=True), b[keep_b].reset_index(drop=True)
     ya, yb = d.y_train[keep_a], d.y_eval[keep_b]
     ids_a, ids_b = d.ids_train[keep_a], d.ids_eval[keep_b]
-    timing = load_timing()
+    del d  # four of these processes run at once, so free what is not needed
+    timing = load_timing().astype("float32")
+    ta = timing.loc[ids_a].reset_index(drop=True)
+    tb = timing.loc[ids_b].reset_index(drop=True)
+    del timing
     versions = {
         "S columns": (a, b),
-        "S and timing columns": (
-            pd.concat([a, timing.loc[ids_a].reset_index(drop=True)], axis=1),
-            pd.concat([b, timing.loc[ids_b].reset_index(drop=True)], axis=1),
-        ),
+        "S and timing columns": (pd.concat([a, ta], axis=1), pd.concat([b, tb], axis=1)),
     }
     start = load_timeline().set_index("Id").t_min.loc[ids_b].to_numpy()
-    sampled = (yb == 1) | (np.random.default_rng(k).random(len(yb)) < PASS_SHARE)
+    sampled = (yb == 1) | (np.random.default_rng(k).random(len(yb)) < wm.POOL_PCT / 100)
     out = pd.DataFrame({"Id": ids_b, "fold": k + 1, "Response": yb})
     for name, (xa, xb) in versions.items():
         p = np.zeros(len(yb))
@@ -107,8 +110,9 @@ def hindsight(k: int) -> pd.DataFrame:
             fit = fit[sampled[fit]]
             x = pd.concat([xa, xb.iloc[fit]], ignore_index=True)
             y = np.concatenate([ya, yb[fit]])
-            weight = float((y == 0).sum() / y.sum())
-            p[held] = score_seeds(x, y, xb.iloc[held], weight, **S_PARAMS)
+            model = wm.fit(x, y)
+            del x
+            p[held] = model.predict(xb.iloc[held])
         out[name] = p
     return out
 
@@ -235,7 +239,7 @@ def part_list(g: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     df = load()
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(wm.WORKERS) as pool:
         h = pd.concat(pool.map(hindsight, range(4)), ignore_index=True)
     h = h.merge(df[["Id", "p"]].rename(columns={"p": "S"}), on="Id")
     y = df.Response == 1
@@ -247,11 +251,13 @@ def main() -> None:
     misses = df[y & ~df.flag].sort_values("p").head(20)
     alarms = df[~y & df.flag].sort_values("p", ascending=False).head(20)
     text = [
-        "# Error analysis of the working model S (week 8.2)",
+        "# Error analysis of the working model S (week 8.2, S of week 8.1)",
         "",
         "Generated by `scripts/experiments/error_analysis.py`; its docstring holds the method. "
         f"Rolling folds, test not read; {len(df):,} parts, {n_fail:,} failures "
-        f"({y.mean():.3%}). A part is flagged at a corrected probability of {THRESHOLD:.2%}. "
+        f"({y.mean():.3%}). A part is flagged by the alert rule of S: the "
+        f"probability, shifted to the recent failure rate, is at least {THRESHOLD:.2%}. The "
+        "tables of single parts show the probability before the shift. "
         "Descriptive: S was not changed.",
         "",
         "## By slice",

@@ -28,7 +28,7 @@ The S38 row needs care. **S38 does not look like a sign of a good part. It looks
 
 | Station | What we see | How sure we are |
 |---|---|---|
-| Line 1, S24 | Some measured values point to a higher risk. | Unstable. It did not help in the first period. Of the parts flagged mainly because of S24, 21% failed in period 2, 11% in period 3 and 3% in period 4. |
+| Line 1, S24 | Some measured values point to a higher risk. The model relies on this station in all four periods. | It changes over time. It helped little in the first period. Of the parts flagged mainly because of S24, 24% failed in period 2, 10% in period 3 and 32% in period 4 (only 22 parts). |
 | Line 3, S29 and S30 | The model uses them for nearly every part, but only for small adjustments. | Not a lead. Without them, the model finds failures about as well. |
 | Line 3, S38 | It lowers the predicted risk of special-route parts that go there. | Consistent in all four periods, but see the caution above. |
 | Line 2, and most of line 0 | Little or no effect on finding failures. | Fairly sure for this model. |
@@ -38,7 +38,7 @@ The S38 row needs care. **S38 does not look like a sign of a good part. It looks
 1. Why does a part go to S32 and skip S33? Is it rework, a repair, or a product variant?
 2. What do codes T2 and T4 at S32 mean?
 3. Is S38 a rework or retest station? If so, does the final check run again after it, and should the part count as one failure, one pass, or both?
-4. Did anything change at S24 during the period covered? Its link to failures faded over time.
+4. Did anything change at S24 during the period covered? Its link to failures changed from period to period, with a burst of failures around the end of the first one.
 
 ## What the data cannot tell us
 
@@ -47,5 +47,7 @@ The S38 row needs care. **S38 does not look like a sign of a good part. It looks
 - **Most failures.** Using our alert rule, the model flags about 1 failure in 5. The other 4 look like normal parts in this data. A station missing from this note is not proven to be fine.
 
 Please do not change the process based on this note alone. A useful first step is to follow a few parts on the special route and see why they went there.
+
+The model was tuned again on 24 December 2026 and these numbers were updated. The main finding did not change.
 
 Details and method: [results/importance_stability.md](results/importance_stability.md) and [results/s38_copies.md](results/s38_copies.md).
