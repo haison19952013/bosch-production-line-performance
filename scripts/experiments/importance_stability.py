@@ -26,6 +26,8 @@ Added after the first runs, so descriptive only: the refits without L1_S24, L3_S
 L3_S30 (measures that disagree), the main reason of the flagged parts per block, and the table of
 the flagged route.
 
+Run again in week 8.1 for the new settings of S, with the same method and rules.
+
 The training windows are nested, so the folds are not independent and the overlap is an upper
 estimate. Importance describes the model, not the causes of failures. Test split never read.
 
@@ -40,9 +42,9 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from src.calibration import odds_correction, theory_threshold
-from src.features import CATEGORICAL, SAMPLE_PASS_PCT, counts_with_flag
-from src.fold_data import S_PARAMS, fit_seeds, score_seeds, working_model_fold
+from src import working_model as wm
+from src.calibration import theory_threshold
+from src.features import CATEGORICAL, counts_with_flag
 from src.fold_report import COST_FN, COST_FP
 from src.importance import (
     FLAG_GROUP,
@@ -58,7 +60,7 @@ from src.importance import (
 from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 
-SEEDS, REPEATS, TOP_COLUMNS, TOP_STATIONS = (0, 1, 2), 3, 20, 10
+SEEDS, REPEATS, TOP_COLUMNS, TOP_STATIONS = wm.SEEDS, 3, 20, 10
 ROUTE = "L3_S32, L3_S33 and route flag"
 FAMILIES = ("flag", "count", "categorical", "raw")
 LINES = ("L0", "L1", "L2", "L3")
@@ -108,7 +110,7 @@ def shap_summary(boosters, x, types, columns, groups, flagged) -> dict:
             x[start : start + SHAP_CHUNK],
             feature_names=columns,
             feature_types=types,
-            nthread=S_PARAMS["n_jobs"],
+            nthread=wm.PARAMS["n_jobs"],
         )
         parts = [b.predict(dm, pred_contribs=True) for b in boosters]
         margins.append(np.stack([c.sum(axis=1) for c in parts]))
@@ -147,18 +149,18 @@ def shuffle_groups(columns: list[str]) -> tuple[dict[str, list[int]], dict[str, 
 
 def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict]:
     """Column importances, group importances, reasons of the flagged parts and checks of a fold."""
-    d = working_model_fold(k)
-    a = pd.concat([d.x_train, d.cat_train], axis=1)
-    b = pd.concat([d.x_eval, d.cat_eval], axis=1)
+    d = wm.load_fold(k)
+    a, b = wm.matrices(d)
     y, columns = d.y_eval, list(b.columns)
-    models = fit_seeds(a, d.y_train, d.scale_pos_weight, SEEDS, **S_PARAMS)
-    boosters = [m.get_booster() for m in models]
+    model = wm.fit(a, d.y_train)
+    boosters = [m.get_booster() for m in model.models]
     x, types = as_matrix(b)
-    dm = xgb.DMatrix(x, feature_names=columns, feature_types=types, nthread=S_PARAMS["n_jobs"])
+    dm = xgb.DMatrix(x, feature_names=columns, feature_types=types, nthread=wm.PARAMS["n_jobs"])
     margins = [m.predict(dm, output_margin=True).astype("float64") for m in boosters]
-    raw = np.mean([m.predict_proba(b)[:, 1] for m in models], axis=0)
-    prob = odds_correction(raw, SAMPLE_PASS_PCT / 100, d.scale_pos_weight)
-    flagged = prob >= theory_threshold(COST_FP, COST_FN)
+    prob = model.predict(b)
+    saved = pd.read_parquet(PARQUET / wm.SCORES)
+    saved = saved[saved.fold == k + 1]
+    flagged = saved.p_alert.to_numpy() >= theory_threshold(COST_FP, COST_FN)
 
     cols = pd.DataFrame(index=pd.Index(columns, name="column"))
     for kind in ("gain", "total_gain"):
@@ -171,7 +173,8 @@ def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict
     stations, larger = shuffle_groups(columns)
     shap = shap_summary(boosters, x, types, columns, stations, flagged)
     cols["shap"] = shap["column"]
-    evaluators = [TreeEvaluator(m, x) for m in boosters]
+    by_column = np.asfortranarray(x)  # one copy shared by the evaluators
+    evaluators = [TreeEvaluator(m, by_column) for m in boosters]
     single = {c: [j] for j, c in enumerate(columns)}
     drops = permutation_drop(evaluators, margins, y, single, REPEATS)
     cols["perm"] = drops["drop"]
@@ -192,19 +195,11 @@ def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict
     refits = {}
     for name, members in REMOVED.items():
         out = [c for c in columns if column_group(c)[0] in members]
-        p = score_seeds(
-            a.drop(columns=out),
-            d.y_train,
-            b.drop(columns=out),
-            d.scale_pos_weight,
-            seeds=SEEDS,
-            **S_PARAMS,
-        )
+        p = wm.fit(a.drop(columns=out), d.y_train).predict(b.drop(columns=out))
         refits[name] = average_precision(y, p)
 
-    saved = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet")
     checks = {
-        "score": float(np.abs(saved.p[saved.fold == k + 1].to_numpy() - prob).max()),
+        "score": float(np.abs(saved.p.to_numpy() - prob).max()),
         "shap": float(np.abs(shap["margins"] - margins).max()),
         "pr_auc": average_precision(y, prob),
         "n": len(prob),
@@ -216,7 +211,7 @@ def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict
 
 def visit_rates(stations: list[str]) -> pd.DataFrame:
     """Failure rate of parts with and without a measurement at each station, per block."""
-    scores = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet")
+    scores = pd.read_parquet(PARQUET / wm.SCORES)
     cnt = counts_with_flag().loc[scores.Id]
     y, fold = scores.Response.to_numpy(), scores.fold.to_numpy()
     rows = []
@@ -238,7 +233,7 @@ def visit_rates(stations: list[str]) -> pd.DataFrame:
 
 def route_table() -> pd.DataFrame:
     """Failure rate on the flagged route by the ``L3_S32_F3854`` code and a visit to L3_S38."""
-    scores = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet")
+    scores = pd.read_parquet(PARQUET / wm.SCORES)
     cnt = counts_with_flag().loc[scores.Id]
     code = pd.read_parquet(CATEGORICAL, columns=["Id", "L3_S32_F3854"]).set_index("Id")
     df = scores.assign(
@@ -330,7 +325,7 @@ def column_table(col: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(wm.WORKERS) as pool:
         cols, stations, reasons, checks = zip(*pool.map(measure_fold, range(4)), strict=True)
     col = pd.concat(cols).reset_index().set_index(["fold", "column"])
     st = pd.concat(stations).rename_axis("group").reset_index().set_index(["fold", "group"])
@@ -384,7 +379,7 @@ def main() -> None:
         for g in REMOVED
     ]
     text = [
-        "# Importance and stability of the working model S (week 7.3)",
+        "# Importance and stability of the working model S (week 7.3, S of week 8.1)",
         "",
         "Generated by `scripts/experiments/importance_stability.py`; its docstring holds the "
         "definitions and the rules, written before the first run. Rolling folds, test not read; "
@@ -421,8 +416,8 @@ def main() -> None:
         "",
         "## Main reason of the flagged parts",
         "",
-        f"For each of the {len(why):,} parts that S flags at 1.96%: the station with the largest "
-        "positive SHAP sum.",
+        f"For each of the {len(why):,} parts that the alert rule of S flags: the station with "
+        "the largest positive SHAP sum.",
         "",
         md_table(reason_table(why)),
         "",

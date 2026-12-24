@@ -22,6 +22,8 @@ and recall at 3% alerts does not fall. The first question is block 1. This does 
 itself: a
 retraining policy would have to be written into the final evaluation protocol.
 
+Run again in week 8.1 for the new settings of S, with the same method and rules.
+
 Category levels stay as fitted at the start of the block. Test split never read. Writes
 docs/results/retraining_probe.md and data/parquet/retraining_scores.parquet.
 
@@ -36,12 +38,13 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
+from src import working_model as wm
 from src.calibration import theory_threshold
-from src.features import SAMPLE_PASS_PCT, keep_part_sql, load_ids
-from src.fold_data import S_PARAMS, score_seeds, working_model_fold
+from src.features import keep_part_sql, load_ids
 from src.fold_report import COST_FN, COST_FP, boot_ap, summary
+from src.metrics import cost_at
 from src.my_dirs import PARQUET, RESULTS
-from src.operating_point import time_batches
+from src.operating_point import follow_recent_rate, time_batches
 from src.reporting import md_table
 from src.splits import load_timeline, rolling_folds
 
@@ -60,8 +63,8 @@ POLICIES = {  # name -> (time that orders the batches, batches with a refit)
 def refit_scores(d, a, b, clock, t_max, delay) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Batch of every part, scores of the model fitted at each batch, and new failures known."""
     batch = time_batches(clock, N_BATCHES)
-    # the same training sample rule as S: every failure and the hashed 10% of the passes
-    sampled = np.isin(d.ids_eval, load_ids(keep_part_sql(SAMPLE_PASS_PCT, "n"), d.ids_eval))
+    # the same training pool as S: every failure and the hashed share of the passes
+    sampled = np.isin(d.ids_eval, load_ids(keep_part_sql(wm.POOL_PCT, "n"), d.ids_eval))
     fitted_at = np.zeros((N_BATCHES, len(b)))
     added = np.zeros(N_BATCHES, dtype=int)
     for i in range(N_BATCHES):
@@ -70,19 +73,19 @@ def refit_scores(d, a, b, clock, t_max, delay) -> tuple[np.ndarray, np.ndarray, 
         x = pd.concat([a, b[known]], ignore_index=True)
         y = np.concatenate([d.y_train, d.y_eval[known]])
         later = batch >= i
-        weight = float((y == 0).sum() / y.sum())
-        fitted_at[i, later] = score_seeds(x, y, b[later], weight, **S_PARAMS)
+        model = wm.fit(x, y)
+        del x  # four processes run at once
+        fitted_at[i, later] = model.predict(b[later])
     return batch, fitted_at, added
 
 
 def block_scores(k: int) -> pd.DataFrame:
     """Scores of every policy for the parts of block ``k``."""
-    d = working_model_fold(k)
+    d = wm.load_fold(k)
     tl = load_timeline()
     delay = rolling_folds(tl)[k].delay
     times = tl.set_index("Id")[["t_min", "t_max"]].loc[d.ids_eval]
-    a = pd.concat([d.x_train, d.cat_train], axis=1)
-    b = pd.concat([d.x_eval, d.cat_eval], axis=1)
+    a, b = wm.matrices(d)
     out = pd.DataFrame({"Id": d.ids_eval, "fold": k + 1, "Response": d.y_eval})
     out["t_max"] = times.t_max.to_numpy()
     for clock in ("t_max", "t_min"):
@@ -95,11 +98,27 @@ def block_scores(k: int) -> pd.DataFrame:
                 out[name] = fitted_at[last[batch], np.arange(len(b))]
         if clock == "t_max":
             out["batch"], out["new_failures"] = batch, added[batch]
+    for name in POLICIES:
+        out[f"alert, {name}"] = alert_scores(
+            out[name].to_numpy(), out.t_max.to_numpy(), out.batch.to_numpy(), delay
+        )
+    return out
+
+
+def alert_scores(p: np.ndarray, t: np.ndarray, batch: np.ndarray, delay: float) -> np.ndarray:
+    """Scores after the shift of the alert rule, batch by batch of final checks ``t``."""
+    tl = load_timeline()
+    pool = tl[tl.split.isin(["train", "valid"]) & tl.t_max.notna()]
+    t_max, y = pool.t_max.to_numpy(), pool.Response.to_numpy()
+    out = np.empty(len(p))
+    for i in np.unique(batch):
+        rows = batch == i
+        out[rows] = follow_recent_rate(p[rows], t[rows].min(), t_max, y, delay)[0]
     return out
 
 
 def main() -> None:
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(wm.WORKERS) as pool:
         if "report" in sys.argv[1:]:
             df = pd.read_parquet(SCORES)
         else:
@@ -107,11 +126,15 @@ def main() -> None:
             df.to_parquet(SCORES, index=False)
         y = df.Response.to_numpy()
         boot = boot_ap(pool, y, {n: df[n].to_numpy() for n in POLICIES})
-    saved = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet").set_index("Id").p
+    saved = pd.read_parquet(PARQUET / wm.SCORES).set_index("Id").p
     gap = float(np.abs(saved.loc[df.Id].to_numpy() - df[ONCE]).max())
     blocks = [g for _, g in df.groupby("fold")]
     labels = [g.Response.to_numpy() for g in blocks]
     rows = {n: summary(y, labels, df[n].to_numpy()) for n in POLICIES}
+    cut = theory_threshold(COST_FP, COST_FN)
+    for n in POLICIES:
+        cost = cost_at(y, df[f"alert, {n}"].to_numpy(), cut, COST_FP, COST_FN)
+        rows[n]["cost vs nothing"] = f"{cost / (COST_FN * y.sum()):.1%}"
     lines = []
     for n in list(POLICIES)[1:]:
         diff = boot[n] - boot[ONCE]
@@ -130,7 +153,6 @@ def main() -> None:
             f"recall at 3% alerts {'does not fall' if recall_ok else 'falls'}. By the rule: "
             f"**{'better' if better else 'not better'}**."
         )
-    cut = theory_threshold(COST_FP, COST_FN)
     batches = [
         {
             "block": f,
@@ -139,15 +161,15 @@ def main() -> None:
             "failures": g.Response.sum(),
             "new failures known": g.new_failures.iloc[0],
             **{
-                f"caught, {n}": int(((g[n] >= cut) & (g.Response == 1)).sum())
+                f"caught, {n}": int(((g[f"alert, {n}"] >= cut) & (g.Response == 1)).sum())
                 for n in (ONCE, OFTEN)
             },
-            **{f"flagged, {n}": int((g[n] >= cut).sum()) for n in (ONCE, OFTEN)},
+            **{f"flagged, {n}": int((g[f"alert, {n}"] >= cut).sum()) for n in (ONCE, OFTEN)},
         }
         for (f, i), g in df.groupby(["fold", "batch"])
     ]
     text = [
-        "# Does retraining S more often help? (week 8.2)",
+        "# Does retraining S more often help? (week 8.2, S of week 8.1)",
         "",
         "Generated by `scripts/experiments/retraining_probe.py`; its docstring holds the method "
         f"and the rule, written before the run. Rolling folds, test not read; {len(df):,} parts, "
@@ -158,13 +180,15 @@ def main() -> None:
         "## Policies",
         "",
         '"Once per block" is the usual rolling-fold setup: a new model at the start of each block, '
-        "then frozen. The others also refit inside the block.",
+        "then frozen. The others also refit inside the block. Cost uses the alert rule of S: at "
+        "each batch of final checks the scores are shifted to the recent failure rate, then "
+        f"compared with {cut:.2%}.",
         "",
         md_table(pd.DataFrame([{"training": n, **r} for n, r in rows.items()])),
         "",
         *lines,
         "",
-        f"## By batch of final checks, at the {cut:.2%} rule",
+        "## By batch of final checks, with the alert rule of S",
         "",
         md_table(pd.DataFrame(batches)),
         "",

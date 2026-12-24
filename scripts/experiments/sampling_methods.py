@@ -16,6 +16,8 @@ odds-corrected for its pass share and failure weight. Methods:
 
 The samplers are those of imbalanced-learn.
 
+S here is the one of week 7 (10% of the passes, full weight).
+
 Rule, written before the run. The current method is 10% of the passes with full weight. A method
 replaces it only if the paired-bootstrap interval of the pooled PR-AUC difference is above 0, PR-AUC
 is not worse in at least 3 of 4 blocks, and recall at 3% alerts does not fall. If several pass: the
@@ -49,12 +51,13 @@ from src.features import (
     kept_columns,
     load_ids,
 )
-from src.fold_data import S_PARAMS, fit_seeds, load_fold_data
+from src.fold_data import WEEK7_PARAMS, fit_seeds, load_fold_data
 from src.fold_report import boot_ap, summary
 from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table
 from src.sampling import fill_missing, smote_missing, smotenc, undersample
 from src.splits import assert_no_test, load_timeline, rolling_folds
+from src.working_model import WEEK7_SCORES, WORKERS
 
 SCORES = PARQUET / "sampling_scores.parquet"
 INFO = PARQUET / "sampling_info.parquet"
@@ -127,7 +130,7 @@ def run_method(m: Method, x, y, in_sample, x_eval, n_passes: int) -> tuple[np.nd
             xa = pd.concat([xa, new.astype(xa.dtypes.to_dict())], ignore_index=True)
             ya = np.concatenate([ya, np.ones(n_new, dtype=ya.dtype)])
         weight = float((len(ya) - ya.sum()) / ya.sum()) ** m.weight
-        model = fit_seeds(xa, ya, weight, (s,), **S_PARAMS)[0]
+        model = fit_seeds(xa, ya, weight, (s,), **WEEK7_PARAMS)[0]
         raw.append(model.predict_proba(xe)[:, 1])
         inflation.append(weight * ya.sum() / n_fail / share)
         rows_used += len(ya)
@@ -163,9 +166,9 @@ def run_fold(args) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def compute() -> tuple[pd.DataFrame, pd.DataFrame]:
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(WORKERS) as pool:
         light = list(pool.map(run_fold, [(k, False) for k in range(4)]))
-    with ProcessPoolExecutor(2) as pool:  # all passes take several GB per fold
+    with ProcessPoolExecutor(WORKERS) as pool:  # all passes take several GB per fold
         heavy = list(pool.map(run_fold, [(k, True) for k in (3, 0, 2, 1)]))
     a = pd.concat([o for o, _ in light], ignore_index=True)
     b = pd.concat([o for o, _ in heavy], ignore_index=True).drop(columns=["fold", "Response"])
@@ -214,7 +217,7 @@ def main() -> None:
         best = max(passed, key=ap.get)
         near = [n for n in passed if ap[best] - ap[n] <= np.std(boot[best] - boot[n], ddof=1)]
         chosen = min(near, key=work.get)
-    saved = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet").set_index("Id").p
+    saved = pd.read_parquet(PARQUET / WEEK7_SCORES).set_index("Id").p
     gap = float(np.abs(saved.loc[df.Id].to_numpy() - df[CURRENT]).max())
     order = sorted(METHODS, key=ap.get, reverse=True)
     text = [

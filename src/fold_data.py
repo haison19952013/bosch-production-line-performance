@@ -14,19 +14,18 @@ from src.calibration import odds_correction
 from src.features import (
     SAMPLE_PASS_PCT,
     category_value_counts,
-    counts_with_flag,
     fit_category_codes,
     keep_part_sql,
-    kept_columns,
     load_category_codes,
     load_features,
     load_ids,
 )
-from src.splits import Fold, assert_no_test, load_timeline, rolling_folds
+from src.splits import Fold
 
-# Working model S since week 7.1 (docs/results/training_regime.md). ``n_jobs`` is fixed because the
-# row sampling depends on the thread count.
-S_PARAMS = {"n_estimators": 200, "learning_rate": 0.05, "max_depth": 3, "n_jobs": 5}
+# Working model S of weeks 7.1 to 8.1 (docs/results/training_regime.md), used with 10% of the passes
+# and the pass:failure weight. The current S is in ``src.working_model``. ``n_jobs`` is fixed
+# because the row sampling depends on the thread count.
+WEEK7_PARAMS = {"n_estimators": 200, "learning_rate": 0.05, "max_depth": 3, "n_jobs": 5}
 
 
 @dataclass
@@ -123,23 +122,3 @@ def score_seeds(
     models = fit_seeds(x_train, y_train, scale_pos_weight, seeds, **params)
     raw = np.mean([m.predict_proba(x_eval)[:, 1] for m in models], axis=0)
     return odds_correction(raw, pass_pct / 100, scale_pos_weight)
-
-
-def working_model_fold(k: int) -> FoldData:
-    """Fold ``k`` (0 to 3) with the columns of the working model S; stops on any test part."""
-    tl = load_timeline()
-    folds = rolling_folds(tl)
-    ids, labels = tl.Id.to_numpy(), tl.split.to_numpy()
-    assert_no_test(labels[folds[k].train])
-    assert_no_test(labels[folds[k].evaluate])
-    candidates = list(fit_category_codes(category_value_counts(ids[folds[0].train])))
-    return load_fold_data(folds[k], ids, kept_columns(), counts_with_flag(), candidates)
-
-
-def working_model_scores(k: int) -> pd.DataFrame:
-    """Id, fold, label and corrected probability of S for every part of evaluation block ``k``."""
-    d = working_model_fold(k)
-    a = pd.concat([d.x_train, d.cat_train], axis=1)
-    b = pd.concat([d.x_eval, d.cat_eval], axis=1)
-    p = score_seeds(a, d.y_train, b, d.scale_pos_weight, **S_PARAMS)
-    return pd.DataFrame({"Id": d.ids_eval, "fold": k + 1, "Response": d.y_eval, "p": p})

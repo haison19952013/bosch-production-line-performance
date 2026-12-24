@@ -93,9 +93,9 @@ The 702 raw columns of S were kept by a fill-rate rule fitted on the *train spli
 ## 4. Design, fixed before the run
 
 **Columns, per fold (at most 100).**
-1. Take the fold's training sample (all failures plus 10% of passes).
+1. Take the fold's training pool (all failures plus 30% of passes).
 2. Pool: route flag, 51 counts, categorical columns with levels fitted on the fold, and every numeric column that is at least 1% filled among the sampled passes and not constant.
-3. Fit XGBoost with `S_PARAMS` and seeds 0, 1, 2; rank by mean `total_gain`; keep the top 100 with positive gain.
+3. Fit XGBoost as in `src.working_model.fit` (seeds 0, 1, 2); rank by mean `total_gain`; keep the top 100 with positive gain.
 
 Do not use the permutation or SHAP rankings from 7.3: they were computed on the evaluation blocks. Ranking by XGBoost gain favours XGBoost; say so in the report.
 
@@ -121,15 +121,15 @@ Do not use the permutation or SHAP rankings from 7.3: they were computed on the 
 | Kumo-100 | the same 100 | XGB-100 to Kumo-100 is the model effect |
 | XGB-100 on draw 0 | the same 100 | Diagnostic: same rows as one Kumo context |
 
-Kumo sees more distinct passes than S over its eight draws. In 7.1, giving XGBoost all passes did not help (0.0776 against 0.0789), so this is unlikely to explain a gain.
+Kumo sees more distinct passes than S over its eight draws. In 7.1, giving XGBoost all passes with the full failure weight did not help (0.0776 against 0.0789). Without a weight it did (8.1: 0.1097 with all passes, 0.1039 with 10%), so keep this in mind when reading a gain.
 
-**Measures.** `fold_report.summary` gives PR-AUC per block and pooled, recall at 1% and 3% alerts, cost at p >= 10/510 and mean prediction. Add per block: failure rate against mean prediction, failure rate of flagged parts against their mean prediction, and `reliability_table`. Paired bootstrap with `boot_ap` (200 shared resamples of parts), as in earlier decisions. Also report the 20-time-block interval that roadmap rule 6 asks for; no code for it exists yet.
+**Measures.** `fold_report.summary` gives PR-AUC per block and pooled, recall at 1% and 3% alerts, cost with the alert rule of S (`follow_recent_rate`, then 10/510) and mean prediction. Add per block: failure rate against mean prediction, failure rate of flagged parts against their mean prediction, and `reliability_table`. Paired bootstrap with `boot_ap` (200 shared resamples of parts), as in earlier decisions. Also report the 20-time-block interval that roadmap rule 6 asks for; no code for it exists yet.
 
 **Decision rule (goes into the script docstring before the first scoring run):**
 
 > GO if, for Kumo-100 minus S: (1) the 95% paired-bootstrap interval of pooled PR-AUC is above 0, (2) PR-AUC is not worse in at least 3 of 4 blocks, and (3) pooled recall at 3% alerts does not fall. Otherwise NO-GO. The part bootstrap decides, as in 7.1; if the time-block interval disagrees, the report says the result is not robust.
 
-GO makes Kumo a candidate for the week 8 choice. It does not replace S by itself: cost at the theory rule, calibration and scoring time are reported next to it. Numbers to beat: PR-AUC 0.0880 pooled (blocks 0.1146, 0.0917, 0.0918, 0.0789), recall 0.211 and 0.236, cost 81.1%.
+GO makes Kumo a candidate for the week 8 choice. It does not replace S by itself: cost at the alert rule of S, calibration and scoring time are reported next to it. Numbers to beat (S since 24 Dec 2026): PR-AUC 0.1116 pooled (blocks 0.1457, 0.1237, 0.0964, 0.0827), recall 0.215 and 0.241, cost 80.8%.
 
 How to read the other comparisons (they never change the decision):
 
@@ -172,7 +172,7 @@ How to read the other comparisons (they never change the decision):
 
 If memory is the problem, first reduce query rows per call. `offload="cpu"` is documented as needing `cuda-bindings`, which PyTorch's CUDA wheels install only on Linux [S17], so do not count on it here.
 
-**Subsampling passes is the last resort.** If ever used: keep all failures and a random 25% of passes per block, weight each pass by 4 in every measure, and score S on the same parts. I tested this on S's saved scores (30 draws):
+**Subsampling passes is the last resort.** If ever used: keep all failures and a random 25% of passes per block, weight each pass by 4 in every measure, and score S on the same parts. I tested this on the saved scores of the week 7 S (30 draws):
 
 | Passes kept | Rows to score | Weighted PR-AUC, mean | Standard deviation from sampling |
 |---|---|---|---|
@@ -207,7 +207,7 @@ Below 25% the noise is as large as the effects we look for. The paired differenc
 Update `PROGRESS.md`, roadmap section 5 and the 7.4 tick in `plan.md`.
 
 Implementation notes:
-- Reuse `load_fold_data`, `score_seeds`, `S_PARAMS`, `rolling_folds`, `odds_correction`, `boot_ap`, `summary`, `md_table`. `Id` stays in a separate key file and never enters a model table.
+- Reuse `src.working_model` (`load_fold`, `fit`), `rolling_folds`, `odds_correction`, `boot_ap`, `summary`, `md_table`. `Id` stays in a separate key file and never enters a model table.
 - Convert context draws and query rows to one `TableTensor` before splitting. NVIDIA warns that converting them separately can number categories differently and change predictions silently [S7].
 - Declare `cat_*` as categorical and all other features as numerical explicitly; do not trust type inference for counts and the flag.
 - Take the failure column of the output by name (`"1"`), not by position.

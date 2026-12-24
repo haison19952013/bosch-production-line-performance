@@ -2,6 +2,8 @@
 
 Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.3 are done. Subtask 7.4 (the NVIDIA model) is planned but on hold until the network is better, so week 7 is not closed yet.
 
+**Note (24 Dec 2026):** week 8.1 changed the settings of S and its alert rule, and the reports linked below were run again. The numbers in this sheet describe S as it was in week 7. The reports of that time are in git at `20e3e80`.
+
 Do the toy demo in section 5 before you read questions 6 to 8 in section 4, because they give away what it should show.
 
 ## 1. The "done when" check

@@ -8,6 +8,8 @@ import numpy as np
 
 from src.calibration import logit
 
+WINDOW = 100_000  # finished parts to look back on for the recent failure rate
+
 
 def trailing_failure_rate(
     t_max: np.ndarray, y: np.ndarray, now: float, delay: float, window: int
@@ -33,6 +35,18 @@ def match_mean(p: np.ndarray, rate: float) -> np.ndarray:
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if (1 / (1 + np.exp(-(z + mid)))).mean() < rate else (lo, mid)
     return 1 / (1 + np.exp(-(z + (lo + hi) / 2)))
+
+
+def follow_recent_rate(
+    p: np.ndarray, now: float, t_max: np.ndarray, y: np.ndarray, delay: float, window: int = WINDOW
+) -> tuple[np.ndarray, float]:
+    """Scores ``p`` of one batch shifted to the failure rate known at ``now``, and that rate.
+
+    ``t_max`` and ``y`` are the finished parts to look back on. Alerting on the result at 10/510 is
+    the alert rule of S since week 8.1 (docs/results/operating_point.md).
+    """
+    rate = trailing_failure_rate(t_max, y, now, delay, window)
+    return match_mean(p, rate), rate
 
 
 def flag_top(p: np.ndarray, share: float) -> np.ndarray:

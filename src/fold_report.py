@@ -5,6 +5,7 @@ from sklearn.metrics import average_precision_score
 
 from src.bootstrap import paired_bootstrap
 from src.calibration import theory_threshold
+from src.importance import average_precision
 from src.metrics import cost_at, recall_at_rate
 
 COST_FP, COST_FN = 10, 500
@@ -20,6 +21,26 @@ def boot_ap(pool, y: np.ndarray, scores: dict) -> dict:
     """PR-AUC of every model on 200 shared resamples (8 chunks in parallel)."""
     parts = list(pool.map(_boot, [(y, scores, s) for s in range(BOOT_CHUNKS)]))
     return {m: np.concatenate([p[(m, "ap")] for p in parts]) for m in scores}
+
+
+def time_block_interval(
+    y: np.ndarray, a: np.ndarray, b: np.ndarray, t: np.ndarray, n_blocks: int = 20, reps: int = 300
+) -> tuple[float, float]:
+    """95% interval of PR-AUC(a) - PR-AUC(b) when whole periods of ``t`` are resampled.
+
+    Failures come in bursts, so parts of one period are not independent and the interval that
+    resamples single parts is too narrow. Parts with the same ``t`` stay together.
+    """
+    edges = np.quantile(t, np.linspace(0, 1, n_blocks + 1)[1:-1])
+    block = np.searchsorted(edges, t, side="right")
+    rows = [np.flatnonzero(block == i) for i in range(n_blocks)]
+    rng = np.random.default_rng(0)
+    diff = np.empty(reps)
+    for r in range(reps):
+        i = np.concatenate([rows[j] for j in rng.integers(0, n_blocks, n_blocks)])
+        diff[r] = average_precision(y[i], a[i]) - average_precision(y[i], b[i])
+    low, high = np.quantile(diff, [0.025, 0.975])
+    return float(low), float(high)
 
 
 def summary(y: np.ndarray, blocks: list[np.ndarray], s: np.ndarray) -> dict:

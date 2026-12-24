@@ -15,7 +15,9 @@ from sklearn.neighbors import NearestNeighbors
 def undersample(x: pd.DataFrame, y: np.ndarray, n_passes: int, seed: int):
     """All failures and ``n_passes`` random passes (imbalanced-learn), as (x, y)."""
     sampler = RandomUnderSampler(sampling_strategy={0: n_passes}, random_state=seed)
-    return sampler.fit_resample(x, y)
+    sampler.fit_resample(np.arange(len(y)).reshape(-1, 1), y)  # row numbers only, to save memory
+    rows = sampler.sample_indices_
+    return x.iloc[rows].reset_index(drop=True), y[rows]
 
 
 def fill_missing(fit: pd.DataFrame, *others: pd.DataFrame) -> list[pd.DataFrame]:
