@@ -17,8 +17,9 @@ enters the line, up to 40 time units before its final check. The batches by fina
 after that result was seen, with the same rule; both are reported.
 
 Rule, written before the run: a policy is better than "once per block" if the paired-bootstrap
-interval of the pooled PR-AUC difference is above 0, PR-AUC is not worse in at least 3 of 4 blocks and recall at
-3% alerts does not fall. The first question is block 1. This does not change S by itself: a
+interval of the pooled PR-AUC difference is above 0, PR-AUC is not worse in at least 3 of 4 blocks
+and recall at 3% alerts does not fall. The first question is block 1. This does not change S by
+itself: a
 retraining policy would have to be written into the final evaluation protocol.
 
 Category levels stay as fitted at the start of the block. Test split never read. Writes
@@ -125,8 +126,8 @@ def main() -> None:
         better = low > 0 and not_worse >= 3 and recall_ok
         lines.append(
             f"- **{n}** against once per block: {point:+.4f} pooled PR-AUC "
-            f"(95% interval {low:+.4f} to {high:+.4f}), not worse in {not_worse} of 4 blocks, recall at 3% alerts "
-            f"{'does not fall' if recall_ok else 'falls'}. By the rule: "
+            f"(95% interval {low:+.4f} to {high:+.4f}), not worse in {not_worse} of 4 blocks, "
+            f"recall at 3% alerts {'does not fall' if recall_ok else 'falls'}. By the rule: "
             f"**{'better' if better else 'not better'}**."
         )
     cut = theory_threshold(COST_FP, COST_FN)
