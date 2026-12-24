@@ -6,7 +6,8 @@ retraining is. Each rolling block is cut into 10 batches and S (same columns, se
 refitted at the start of a batch on every part whose label is known by then: ``t_max`` earlier than
 the batch start minus the label delay, the same purge as in ``src.splits.rolling_folds``. Policies:
 
-- never: S fitted once at the start of the block, as in every report so far
+- once per block: S fitted at the start of the block and then frozen, as in every report so far. The
+  rolling folds already retrain S this way, so the question is how often to retrain, not whether
 - twice or ten times per block, with batches by the time of the final check (``t_max``). This is the
   prediction moment of the project (roadmap, section 2)
 - ten times per block, with batches by start time (``t_min``)
@@ -15,8 +16,8 @@ The first run had only batches by start time. That was too strict: it scored a p
 enters the line, up to 40 time units before its final check. The batches by final check were added
 after that result was seen, with the same rule; both are reported.
 
-Rule, written before the run: a policy is better than "never" if the paired-bootstrap interval of
-the pooled PR-AUC difference is above 0, PR-AUC is not worse in at least 3 of 4 blocks and recall at
+Rule, written before the run: a policy is better than "once per block" if the paired-bootstrap
+interval of the pooled PR-AUC difference is above 0, PR-AUC is not worse in at least 3 of 4 blocks and recall at
 3% alerts does not fall. The first question is block 1. This does not change S by itself: a
 retraining policy would have to be written into the final evaluation protocol.
 
@@ -24,8 +25,10 @@ Category levels stay as fitted at the start of the block. Test split never read.
 docs/results/retraining_probe.md and data/parquet/retraining_scores.parquet.
 
 Usage: uv run python scripts/experiments/retraining_probe.py   (about 8 minutes)
+Add "report" to rewrite the report from the saved scores (a few seconds).
 """
 
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -41,11 +44,12 @@ from src.operating_point import time_batches
 from src.reporting import md_table
 from src.splits import load_timeline, rolling_folds
 
+SCORES = PARQUET / "retraining_scores.parquet"
 N_BATCHES = 10
 EVERY = tuple(range(N_BATCHES))
-NEVER, OFTEN = "never", "ten times, at the final check"
+ONCE, OFTEN = "once per block", "ten times, at the final check"
 POLICIES = {  # name -> (time that orders the batches, batches with a refit)
-    NEVER: ("t_max", (0,)),
+    ONCE: ("t_max", (0,)),
     "twice, at the final check": ("t_max", (0, 5)),
     OFTEN: ("t_max", EVERY),
     "ten times, at the start": ("t_min", EVERY),
@@ -95,31 +99,33 @@ def block_scores(k: int) -> pd.DataFrame:
 
 def main() -> None:
     with ProcessPoolExecutor(4) as pool:
-        df = pd.concat(pool.map(block_scores, range(4)), ignore_index=True)
-        df.to_parquet(PARQUET / "retraining_scores.parquet", index=False)
+        if "report" in sys.argv[1:]:
+            df = pd.read_parquet(SCORES)
+        else:
+            df = pd.concat(pool.map(block_scores, range(4)), ignore_index=True)
+            df.to_parquet(SCORES, index=False)
         y = df.Response.to_numpy()
         boot = boot_ap(pool, y, {n: df[n].to_numpy() for n in POLICIES})
     saved = pd.read_parquet(PARQUET / "working_model_fold_scores.parquet").set_index("Id").p
-    gap = float(np.abs(saved.loc[df.Id].to_numpy() - df[NEVER]).max())
+    gap = float(np.abs(saved.loc[df.Id].to_numpy() - df[ONCE]).max())
     blocks = [g for _, g in df.groupby("fold")]
     labels = [g.Response.to_numpy() for g in blocks]
     rows = {n: summary(y, labels, df[n].to_numpy()) for n in POLICIES}
     lines = []
     for n in list(POLICIES)[1:]:
-        diff = boot[n] - boot[NEVER]
+        diff = boot[n] - boot[ONCE]
         low, high = np.quantile(diff, [0.025, 0.975])
         per = [
-            average_precision_score(g.Response, g[n])
-            - average_precision_score(g.Response, g[NEVER])
+            average_precision_score(g.Response, g[n]) - average_precision_score(g.Response, g[ONCE])
             for g in blocks
         ]
-        point = average_precision_score(y, df[n]) - average_precision_score(y, df[NEVER])
+        point = average_precision_score(y, df[n]) - average_precision_score(y, df[ONCE])
         not_worse = sum(v >= 0 for v in per)
-        recall_ok = float(rows[n]["recall@3%"]) >= float(rows[NEVER]["recall@3%"])
+        recall_ok = float(rows[n]["recall@3%"]) >= float(rows[ONCE]["recall@3%"])
         better = low > 0 and not_worse >= 3 and recall_ok
         lines.append(
-            f"- **{n}** against never: {point:+.4f} pooled PR-AUC (95% interval {low:+.4f} to "
-            f"{high:+.4f}), not worse in {not_worse} of 4 blocks, recall at 3% alerts "
+            f"- **{n}** against once per block: {point:+.4f} pooled PR-AUC "
+            f"(95% interval {low:+.4f} to {high:+.4f}), not worse in {not_worse} of 4 blocks, recall at 3% alerts "
             f"{'does not fall' if recall_ok else 'falls'}. By the rule: "
             f"**{'better' if better else 'not better'}**."
         )
@@ -133,9 +139,9 @@ def main() -> None:
             "new failures known": g.new_failures.iloc[0],
             **{
                 f"caught, {n}": int(((g[n] >= cut) & (g.Response == 1)).sum())
-                for n in (NEVER, OFTEN)
+                for n in (ONCE, OFTEN)
             },
-            **{f"flagged, {n}": int((g[n] >= cut).sum()) for n in (NEVER, OFTEN)},
+            **{f"flagged, {n}": int((g[n] >= cut).sum()) for n in (ONCE, OFTEN)},
         }
         for (f, i), g in df.groupby(["fold", "batch"])
     ]
@@ -145,11 +151,15 @@ def main() -> None:
         "Generated by `scripts/experiments/retraining_probe.py`; its docstring holds the method "
         f"and the rule, written before the run. Rolling folds, test not read; {len(df):,} parts, "
         f"{y.sum():,} failures, prevalence {y.mean():.3%}. Labels are used only once they are "
-        f'known. Check: largest difference between "never" and the saved scores of S {gap:.1e}.',
+        'known. Check: largest difference between "once per block" and the saved scores of S '
+        f"{gap:.1e}.",
         "",
         "## Policies",
         "",
-        md_table(pd.DataFrame([{"retraining": n, **r} for n, r in rows.items()])),
+        '"Once per block" is the usual rolling-fold setup: a new model at the start of each block, '
+        "then frozen. The others also refit inside the block.",
+        "",
+        md_table(pd.DataFrame([{"training": n, **r} for n, r in rows.items()])),
         "",
         *lines,
         "",

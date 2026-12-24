@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
-from retraining_probe import NEVER, OFTEN, refit_scores
+from retraining_probe import OFTEN, ONCE, refit_scores
 from sklearn.metrics import average_precision_score
 
 from src.calibration import theory_threshold
@@ -70,9 +70,9 @@ def main() -> None:
         "blocks 2 to 4": df[df.fold > 1],
     }
     rows = [
-        {"retraining": m, **row(name, g.Response.to_numpy(), g[m].to_numpy())}
+        {"training": m, **row(name, g.Response.to_numpy(), g[m].to_numpy())}
         for name, g in groups.items()
-        for m in (NEVER, OFTEN)
+        for m in (ONCE, OFTEN)
     ]
     first = df[df.fold == 1]
     y1 = first.Response.to_numpy()
@@ -81,7 +81,7 @@ def main() -> None:
     with ProcessPoolExecutor(3) as workers:
         for delay, (y, p) in zip(DELAYS, workers.map(with_delay, DELAYS), strict=True):
             late.append({"label delay": f"{delay:.0f}", **row("", y, p)})
-    late.append({"label delay": "never retrained", **row("", y1, first[NEVER].to_numpy())})
+    late.append({"label delay": "trained once per block", **row("", y1, first[ONCE].to_numpy())})
     text = [
         "# Checks on the gain from retraining (week 8.2)",
         "",
