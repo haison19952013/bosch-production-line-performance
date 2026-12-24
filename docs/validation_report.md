@@ -88,6 +88,8 @@ The random-split estimates were close (S_rule 0.14 against 0.151; N 0.26 against
 
 **Update 22 Dec 2026 (week 7.1):** the retuned S with the 702 raw columns scored 0.22167 private and 0.21348 public with the cost rule, and 0.22150 and 0.21221 with the MCC threshold. Random folds predicted about 0.235 ([results/kaggle_submission_v2.md](results/kaggle_submission_v2.md)). The tables in this report describe the week 6 version of S.
 
+**Update 25 Dec 2026 (week 8.1):** S with the searched settings scored 0.24813 private and 0.23561 public with the MCC threshold, and 0.21217 and 0.20379 with the cost rule. Random folds predicted 0.259 and 0.216 ([results/kaggle_submission_v3.md](results/kaggle_submission_v3.md)). The MCC file is the best so far for S and about level with N (higher private, lower public), without using record copies.
+
 ## 7. What this means for the project
 
 - Judge every model on the rolling folds, never on a random split, and always with the prevalence next to the number.
