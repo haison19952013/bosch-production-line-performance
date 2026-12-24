@@ -4,12 +4,14 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.1",
+    "imbalanced-learn>=0.14.2",
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
     "optuna>=5.1.0",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
     "scikit-learn>=1.10.0",
+    "scikit-optimize>=0.10.2",
     "shap>=0.54.1",
     "xgboost>=3.4.1",
 ]
