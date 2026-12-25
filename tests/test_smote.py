@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.sampling import fill_missing, smote_missing, smotenc, undersample
+from src.research.smote import fill_missing, smote_missing, smotenc
 
 
 def frame() -> tuple[pd.DataFrame, np.ndarray]:
@@ -12,13 +12,6 @@ def frame() -> tuple[pd.DataFrame, np.ndarray]:
     x["cat"] = pd.Categorical(rng.choice(["x", "y"], 500), categories=["y", "x"])
     x.loc[:9, "cat"] = np.nan
     return x, (np.arange(500) % 10 == 0).astype(int)
-
-
-def test_undersample_keeps_every_failure_and_the_missing_cells():
-    x, y = frame()
-    xs, ys = undersample(x, y, 100, seed=0)
-    assert ys.sum() == 50 and (ys == 0).sum() == 100
-    assert xs.b.isna().any() and xs["cat"].cat.categories.tolist() == ["y", "x"]
 
 
 def test_fill_missing_uses_the_first_frame_only():

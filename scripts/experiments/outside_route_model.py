@@ -19,10 +19,11 @@ import pyarrow.parquet as pq
 from sklearn.metrics import average_precision_score
 from xgboost import XGBClassifier
 
-from src.features import kept_columns, route_flag
+from src.features.featurize import route_flag
+from src.features.tables import kept_columns
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 SEED = 0
 TOPS = (50, 200)

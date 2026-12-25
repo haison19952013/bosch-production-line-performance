@@ -21,7 +21,7 @@ The plan says: the table compares at least three methods on the same validation 
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 | Ask your manager for a user group and a date | **Not done. Yours to do.** | Not a repo item |
 
-Supporting code: [src/features.py](../../src/features.py) (the working feature set), [src/bootstrap.py](../../src/bootstrap.py) and [bootstrap_intervals.py](../../scripts/experiments/bootstrap_intervals.py), [src/evaluation.py](../../src/evaluation.py), [tests/](../../tests) (16 tests).
+Supporting code: [src/features/tables.py](../../src/features/tables.py) (the working feature set), [src/research/bootstrap.py](../../src/research/bootstrap.py) and [bootstrap_intervals.py](../../scripts/experiments/bootstrap_intervals.py), [src/research/reporting.py](../../src/research/reporting.py), [tests/](../../tests) (16 tests).
 
 ## 3. Key numbers
 

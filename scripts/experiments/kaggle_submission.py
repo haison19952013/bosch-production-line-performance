@@ -30,11 +30,10 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import matthews_corrcoef
 
-from src.calibration import theory_threshold
-from src.evaluation import COST_FN, COST_FP
-from src.features import (
+from src.config import COST_FN, COST_FP
+from src.features.featurize import add_route_flag
+from src.features.tables import (
     SAMPLE_PASS_PCT,
-    add_route_flag,
     category_value_counts,
     counts_with_flag,
     fit_category_codes,
@@ -43,11 +42,13 @@ from src.features import (
     load_features,
     load_ids,
 )
-from src.fold_data import load_fold_data, score_seeds
 from src.metrics import best_mcc_threshold, cost_at
+from src.model.calibration import theory_threshold
 from src.my_dirs import DATA, PARQUET, RESULTS, raw_csv
-from src.neighbours import nb_columns
-from src.reporting import md_table
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import score_seeds
+from src.research.neighbours import nb_columns
+from src.research.reporting import md_table
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 MIN_COUNT = 100

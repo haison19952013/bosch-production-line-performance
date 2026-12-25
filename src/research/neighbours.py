@@ -79,3 +79,22 @@ def nb_columns(variant: str) -> list[str]:
     """Columns of ``neighbour_features.parquet`` for a variant: ``lab``, ``full`` or ``shuf``."""
     cols = [f"nb_{variant}_{c}" for c in FEATURES[:-1]]
     return [*cols, "nb_full_strict_gap_next"] if variant == "full" else cols
+
+
+MAX_ID_GAP = 3  # same definition of a close pair as docs/results/neighbour_copies.md
+
+
+def copy_flags(pop: pd.DataFrame) -> pd.DataFrame:
+    """``is_repeat`` (an earlier record of the part exists) and ``has_repeat`` (a later one does).
+
+    ``pop`` needs ``Id``, ``t_min`` and ``t_max``; index and row order are kept. Two records are a
+    pair if they are next to each other in ``(t_min, Id)`` order, share ``t_min`` and their ``Id``
+    differs by at most ``MAX_ID_GAP``.
+    """
+    f = neighbour_features(pop)
+    return pd.DataFrame(
+        {
+            "is_repeat": (f.gap_prev <= MAX_ID_GAP) & (f.rank_in_group > 0),
+            "has_repeat": (f.gap_next <= MAX_ID_GAP) & (f.dt_next == 0),
+        }
+    )

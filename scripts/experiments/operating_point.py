@@ -30,14 +30,14 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import matthews_corrcoef
 
-from src.calibration import theory_threshold
-from src.fold_report import COST_FN, COST_FP
+from src.config import COST_FN, COST_FP, RECENT_PARTS
 from src.metrics import best_cost_threshold
+from src.model.calibration import theory_threshold
+from src.model.operating_point import flag_top, follow_recent_rate, time_batches
 from src.my_dirs import PARQUET, RESULTS
-from src.operating_point import WINDOW, flag_top, follow_recent_rate, time_batches
-from src.reporting import md_table
+from src.research.fold_models import SCORES, WORKERS, fold_scores
+from src.research.reporting import md_table
 from src.splits import load_timeline, rolling_folds
-from src.working_model import SCORES, WORKERS, fold_scores
 
 THRESHOLD = theory_threshold(COST_FP, COST_FN)
 N_BATCHES, OTHER_WINDOWS = 10, (50_000, 200_000)
@@ -60,11 +60,11 @@ def add_rules(df: pd.DataFrame, tl: pd.DataFrame, delay: float) -> pd.DataFrame:
         b, p, now = b.copy(), b.p.to_numpy(), b.t_min.min()
         b["theory"] = p >= THRESHOLD
         b["top 1%"], b["top 3%"] = flag_top(p, 0.01), flag_top(p, 0.03)
-        for w in (WINDOW, *OTHER_WINDOWS):
+        for w in (RECENT_PARTS, *OTHER_WINDOWS):
             shifted, rate = follow_recent_rate(p, now, t_max, y, delay, w)
-            name = "theory, shifted" if w == WINDOW else f"theory, shifted ({w:,})"
+            name = "theory, shifted" if w == RECENT_PARTS else f"theory, shifted ({w:,})"
             b[name] = shifted >= THRESHOLD
-            if w == WINDOW:
+            if w == RECENT_PARTS:
                 b["trailing"], b["p_shifted"] = rate, shifted
         out.append(b)
     return pd.concat(out)

@@ -1,8 +1,8 @@
 """Train the working model from a config file and save it as a folder in ``models/``.
 
 Usage:
-    uv run python src/train.py                                  # configs/model_s.toml
-    uv run python src/train.py --config configs/model_s.toml
+    uv run python src/train.py                                  # config.json
+    uv run python src/train.py --config other.json
     uv run python src/train.py --window "fold 4"                # training parts of a rolling fold
     uv run python src/train.py --allow-dirty                    # with uncommitted changes
 
@@ -16,7 +16,6 @@ import hashlib
 import platform
 import subprocess
 import time
-import tomllib
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
@@ -24,12 +23,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.bundle import Bundle, save_bundle
-from src.calibration import theory_threshold
+from src.config import CONFIG_FILE, load_config
 from src.manifest import TRAINING_FILES, check, sha256_json
-from src.my_dirs import CONFIGS, MODELS, ROOT
+from src.model.bundle import Bundle, save_bundle
+from src.model.calibration import theory_threshold
+from src.model.working_model import category_candidates, fit, load_training
+from src.my_dirs import MODELS, ROOT
 from src.splits import assert_no_test, load_timeline, pool_positions, rolling_folds
-from src.working_model import category_candidates, fit, load_training
 
 LIBRARIES = ("xgboost", "imbalanced-learn", "scikit-learn", "numpy", "pandas", "pyarrow", "duckdb")
 
@@ -99,12 +99,12 @@ def train(config: dict, out: Path, code: dict) -> Path:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python src/train.py", description=__doc__.splitlines()[0])
-    ap.add_argument("--config", type=Path, default=CONFIGS / "model_s.toml")
+    ap.add_argument("--config", type=Path, default=CONFIG_FILE)
     ap.add_argument("--window", help="overrides training.window of the config")
     ap.add_argument("--out", type=Path, default=MODELS)
     ap.add_argument("--allow-dirty", action="store_true", help="train with uncommitted changes")
     args = ap.parse_args()
-    config = tomllib.loads(args.config.read_text(encoding="utf-8"))
+    config = load_config(args.config)
     if args.window:
         config["training"]["window"] = args.window
     start = time.time()

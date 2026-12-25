@@ -7,7 +7,7 @@ one seed each (12 random, then proposed by a Gaussian process) and maximizes the
 blocks. Searched together: the class mix (failures per pass, 0.03 to 1), the failure weight, number
 of trees, learning rate, depth, minimum child weight, row and column share, L2 penalty.
 
-S here is the one of week 7; the result became the new S (``src.working_model``).
+S here is the one of week 7; the result became the new S (``src.model.working_model``).
 
 Rule, written before the run: the best setting is refitted with three seeds, averaged and
 odds-corrected like S. It replaces the setting of S only if the paired-bootstrap interval of the
@@ -41,8 +41,7 @@ from sklearn.metrics import average_precision_score
 from sklearn.model_selection import cross_val_score
 from skopt.space import Integer, Real
 
-from src.calibration import odds_correction
-from src.features import (
+from src.features.tables import (
     category_value_counts,
     counts_with_flag,
     fit_category_codes,
@@ -52,13 +51,13 @@ from src.features import (
     load_features,
     load_ids,
 )
-from src.fold_data import WEEK7_PARAMS
-from src.fold_report import boot_ap, summary, time_block_interval
+from src.model.calibration import odds_correction
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import boot_ap, time_block_interval
+from src.research.fold_models import WEEK7_PARAMS, WEEK7_SCORES, WORKERS
+from src.research.reporting import md_table, summary
+from src.research.tuning import RatioXGB, bayes_search
 from src.splits import assert_no_test, load_timeline, rolling_folds
-from src.tuning import RatioXGB, bayes_search
-from src.working_model import WEEK7_SCORES, WORKERS
 
 N_ITER, N_INITIAL, SEEDS, POOL_PCT = 40, 12, (0, 1, 2), 30
 SPACE = {

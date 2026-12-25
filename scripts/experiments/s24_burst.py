@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 from src.splits import load_timeline, rolling_folds
 
 COLUMN, LOW, HIGH = "L1_S24_F1844", -0.31, -0.24

@@ -31,19 +31,18 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 from xgboost import XGBClassifier
 
-from src.bootstrap import interval, paired_bootstrap
-from src.features import (
-    bucket_paths,
+from src.features.tables import (
     counts_with_flag,
     kept_columns,
     load_features,
     load_ids,
-    missing_indicators,
     sample_where,
 )
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import interval, paired_bootstrap
+from src.research.extra_features import bucket_paths, missing_indicators
+from src.research.reporting import md_table
 
 SEEDS = (0, 1, 2)
 PASS_PCT = 10

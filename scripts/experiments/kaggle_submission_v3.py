@@ -1,7 +1,7 @@
 """Week 8.1 submission: the tuned model S on the unlabelled Kaggle test parts (provisional).
 
-S is `src.working_model`, fitted on the train and valid parts only, so our own test split stays
-unread. `kaggle_submission_v2.py` keeps the files of week 7.1.
+S is `src.model.working_model`, fitted on the train and valid parts only, so our own test split
+stays unread. `kaggle_submission_v2.py` keeps the files of week 7.1.
 
   submission_S81_rule.csv   flagged when the corrected probability is at least 10/510 (cost rule)
   submission_S81_mcc.csv    flagged above the threshold with the best MCC on the rolling folds
@@ -25,27 +25,17 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 
-from src.calibration import theory_threshold
-from src.features import (
-    counts_with_flag,
-    kept_columns,
-)
-from src.fold_data import load_fold_data
-from src.fold_report import COST_FN, COST_FP
-from src.kaggle import random_fold, test_part_features, write_submission
+from src.config import COST_FN, COST_FP
+from src.features.tables import counts_with_flag, kept_columns
 from src.metrics import best_mcc_threshold, cost_at
+from src.model.calibration import theory_threshold
+from src.model.working_model import POOL_PCT, category_candidates, fit, load_training
 from src.my_dirs import DATA, PARQUET, RESULTS, raw_csv
-from src.reporting import md_table
+from src.research.fold_data import load_fold_data, matrices
+from src.research.fold_models import SCORES, WORKERS
+from src.research.kaggle import random_fold, test_part_features, write_submission
+from src.research.reporting import md_table
 from src.splits import load_timeline, pool_positions
-from src.working_model import (
-    POOL_PCT,
-    SCORES,
-    WORKERS,
-    category_candidates,
-    fit,
-    load_training,
-    matrices,
-)
 
 OUT = DATA / "submissions"
 

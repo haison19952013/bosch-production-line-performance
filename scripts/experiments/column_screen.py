@@ -20,9 +20,10 @@ import pandas as pd
 import pyarrow.parquet as pq
 from sklearn.metrics import roc_auc_score
 
-from src.features import kept_columns, route_flag
+from src.features.featurize import route_flag
+from src.features.tables import kept_columns
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 MIN_FAIL = 30
 TOP = 25

@@ -22,7 +22,7 @@ from sklearn.metrics import average_precision_score, matthews_corrcoef, roc_auc_
 
 from src.metrics import best_mcc_threshold  # noqa: E402
 from src.my_dirs import RESULTS  # noqa: E402
-from src.reporting import md_table  # noqa: E402
+from src.research.reporting import md_table  # noqa: E402
 
 PREVALENCES = [0.5, 0.2, 0.05, 0.02, 0.006]
 SEEDS = [0, 1, 2]

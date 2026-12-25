@@ -22,13 +22,14 @@ import pandas as pd
 from retraining_probe import OFTEN, ONCE, alert_scores, refit_scores
 from sklearn.metrics import average_precision_score
 
-from src import working_model as wm
-from src.calibration import theory_threshold
-from src.errors import copy_flags
-from src.fold_report import COST_FN, COST_FP
+from src.config import COST_FN, COST_FP
 from src.metrics import cost_at, recall_at_rate
+from src.model.calibration import theory_threshold
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research import fold_data as fd
+from src.research import fold_models as fm
+from src.research.neighbours import copy_flags
+from src.research.reporting import md_table
 from src.splits import load_timeline, rolling_folds
 
 CUT = theory_threshold(COST_FP, COST_FN)
@@ -49,9 +50,9 @@ def row(name: str, y: np.ndarray, p: np.ndarray, alert: np.ndarray) -> dict:
 
 def with_delay(delay: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Labels, scores and alert scores of block 1, S refitted at each of its 10 batches."""
-    d = wm.load_fold(0)
+    d = fd.load_fold(0)
     t = load_timeline().set_index("Id").t_max.loc[d.ids_eval].to_numpy()
-    a, b = wm.matrices(d)
+    a, b = fd.matrices(d)
     batch, fitted_at, _ = refit_scores(d, a, b, t, t, delay)
     p = fitted_at[batch, np.arange(len(b))]
     return d.y_eval, p, alert_scores(p, t, batch, delay)
@@ -85,7 +86,7 @@ def main() -> None:
     y1 = first.Response.to_numpy()
     base = rolling_folds(tl)[0].delay
     late = [{"label delay": f"{base:.2f} (assumed)", **row("", y1, *both(first, OFTEN))}]
-    with ProcessPoolExecutor(wm.WORKERS) as workers:
+    with ProcessPoolExecutor(fm.WORKERS) as workers:
         for delay, (y, p, alert) in zip(DELAYS, workers.map(with_delay, DELAYS), strict=True):
             late.append({"label delay": f"{delay:.0f}", **row("", y, p, alert)})
     late.append({"label delay": "trained once per block", **row("", y1, *both(first, ONCE))})

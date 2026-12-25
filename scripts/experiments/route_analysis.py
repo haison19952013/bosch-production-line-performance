@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 MIN_PARTS = 2000
 TOP = 8

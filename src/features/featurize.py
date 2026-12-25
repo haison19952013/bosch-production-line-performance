@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from src.features import STATION, add_route_flag, encode_categories
+from src.features.stations import STATION
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,33 @@ class FeatureSpec:
     def raw_columns(self) -> list[str]:
         """Columns a table of parts must have, besides ``Id``."""
         return [*self.numeric_columns, *self.category_levels]
+
+
+def route_flag(counts: pd.DataFrame) -> pd.Series:
+    """True where a part visits L3_S32 and has no measurement at L3_S33 (rule found on train).
+
+    ``counts`` needs the columns ``cnt_L3_S32`` and ``cnt_L3_S33`` (station_counts.parquet).
+    """
+    return (counts.cnt_L3_S32 > 0) & (counts.cnt_L3_S33 == 0)
+
+
+def add_route_flag(counts: pd.DataFrame) -> pd.DataFrame:
+    """Copy of ``counts`` with ``route_flag`` (0/1, int8) inserted as the first column."""
+    out = counts.copy()
+    out.insert(0, "route_flag", route_flag(counts).astype("int8"))
+    return out
+
+
+def encode_categories(parts: pd.DataFrame, levels: dict[str, list]) -> pd.DataFrame:
+    """Column ``cat_<name>`` per column of ``levels``, rows in the order of ``parts``, index from 0.
+
+    The categories are exactly the given levels; any other value becomes missing.
+    """
+    out = pd.DataFrame(index=range(len(parts)))
+    for c, known in levels.items():
+        v = parts[c].where(parts[c].isin(known))
+        out[f"cat_{c}"] = pd.Categorical(v.to_numpy(), categories=known)
+    return out
 
 
 def count_stations(parts: pd.DataFrame, numeric_columns: list[str]) -> pd.DataFrame:

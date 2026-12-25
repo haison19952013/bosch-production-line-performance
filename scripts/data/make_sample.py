@@ -10,7 +10,7 @@ Usage: uv run python scripts/data/make_sample.py
 
 import duckdb
 
-from src.features import SAMPLE_PASS_PCT, keep_part_sql
+from src.features.tables import SAMPLE_PASS_PCT, keep_part_sql
 from src.my_dirs import PARQUET
 
 FULL = (PARQUET / "train_numeric.parquet").as_posix()

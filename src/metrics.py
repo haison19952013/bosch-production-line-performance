@@ -1,6 +1,7 @@
 """Rare-event metrics: thin helpers around scikit-learn.
 
-Use sklearn directly for PR-AUC (`average_precision_score`), MCC at a threshold
+Use sklearn directly for PR-AUC (`average_precision_score`; `average_precision` here gives the same
+value faster, for loops with many calls), MCC at a threshold
 (`matthews_corrcoef`) and the confusion matrix. This module adds only what sklearn lacks:
 recall or precision at a fixed alert rate, and the best threshold by MCC or by cost.
 
@@ -62,3 +63,16 @@ def precision_at_rate(y, score, rate: float) -> float:
     """Share of the inspected top ``rate`` of parts that really fail."""
     caught, k = _caught_in_top(y, score, rate)
     return caught / k
+
+
+def average_precision(y: np.ndarray, score: np.ndarray) -> float:
+    """PR-AUC, equal to scikit-learn's ``average_precision_score`` (ties included) but faster.
+
+    Only the failures are sorted: with few of them, counting the rows at or above each failure's
+    score is cheaper than sorting every row.
+    """
+    pos = np.sort(score[y == 1])
+    counts = np.bincount(np.searchsorted(pos, score, side="right"), minlength=len(pos) + 1)
+    at_or_above = np.cumsum(counts[::-1])[::-1][1:]
+    failures_at_or_above = len(pos) - np.searchsorted(pos, pos, side="left")
+    return float(np.mean(failures_at_or_above / at_or_above))

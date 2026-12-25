@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.neighbours import neighbour_features, shuffle_ids_within_start_time
+from src.research.neighbours import copy_flags, neighbour_features, shuffle_ids_within_start_time
 
 NAN = np.nan
 
@@ -63,3 +63,17 @@ def test_shuffle_keeps_groups_and_ids_but_moves_them_between_parts():
         s.groupby("t_min").Id.apply(lambda x: sorted(x)) == p.groupby("t_min").Id.apply(sorted)
     ).all()
     assert (s.Id != p.Id).mean() > 0.5
+
+
+def test_copy_flags_need_same_start_and_close_id():
+    pop = pd.DataFrame(
+        {
+            "Id": [11, 10, 500, 12, 20],
+            "t_min": [1.0, 1.0, 1.0, 2.0, np.nan],
+            "t_max": [5.0, 3.0, 4.0, 6.0, np.nan],
+        }
+    )
+    f = copy_flags(pop)
+    # 10 and 11 are a pair; 500 is too far away; 12 starts later; 20 has no start time
+    assert f.is_repeat.tolist() == [True, False, False, False, False]
+    assert f.has_repeat.tolist() == [False, True, False, False, False]

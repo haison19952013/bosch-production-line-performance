@@ -24,10 +24,10 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 from xgboost import XGBClassifier
 
-from src.features import counts_with_flag, kept_columns, load_features, sample_where
+from src.features.tables import counts_with_flag, kept_columns, load_features, sample_where
 from src.metrics import best_mcc_threshold, recall_at_rate
 from src.my_dirs import RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 SEED = 0
 RATES = (3, 5, 10, 30, 100)  # percent of passes kept

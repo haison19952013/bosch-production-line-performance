@@ -16,10 +16,9 @@ import pandas as pd
 import pyarrow.parquet as pq
 from xgboost import XGBClassifier
 
-from src.evaluation import holdout_table
-from src.features import counts_with_flag, kept_columns
+from src.features.tables import counts_with_flag, kept_columns
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import holdout_table, md_table
 
 SEED = 0
 

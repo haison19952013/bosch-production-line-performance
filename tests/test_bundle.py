@@ -4,10 +4,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.bundle import Bundle, load_bundle, save_bundle
-from src.featurize import FeatureSpec, build_features
+from src.config import CONFIG
+from src.features.featurize import FeatureSpec, build_features
 from src.manifest import check, describe, sha256_json
-from src.working_model import CONFIG, fit
+from src.model.bundle import Bundle, load_bundle, save_bundle
+from src.model.working_model import fit
 
 
 @pytest.fixture(scope="module")

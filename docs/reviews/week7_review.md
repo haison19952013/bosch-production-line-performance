@@ -21,8 +21,8 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 |---|---|---|
 | 7.1 Training regime | [training_regime.md](../results/training_regime.md), [raw_columns_retest.md](../results/raw_columns_retest.md), [timing_retest.md](../results/timing_retest.md) | Rules written before each run |
 | New Kaggle files | [kaggle_submission_v2.md](../results/kaggle_submission_v2.md), [with timing](../results/kaggle_submission_v2_timing.md) | Submitted, scores in section 3 |
-| 7.2 Alert rule under drift | [src/operating_point.py](../../src/operating_point.py), [operating_point.md](../results/operating_point.md) | Chosen by the worst block |
-| 7.3 Importance and stability | [src/importance.py](../../src/importance.py), [importance_stability.md](../results/importance_stability.md), [s38_copies.md](../results/s38_copies.md) | The fast evaluator equals XGBoost in the tests |
+| 7.2 Alert rule under drift | [src/model/operating_point.py](../../src/model/operating_point.py), [operating_point.md](../results/operating_point.md) | Chosen by the worst block |
+| 7.3 Importance and stability | [src/research/importance.py](../../src/research/importance.py), [importance_stability.md](../results/importance_stability.md), [s38_copies.md](../results/s38_copies.md) | The fast evaluator equals XGBoost in the tests |
 | 7.3 Note for a process engineer | [station_note.md](../station_note.md) | No causes claimed |
 | 7.4 NVIDIA comparison | [foundation_model_plan.md](../foundation_model_plan.md) | **On hold.** Nothing downloaded |
 | Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |

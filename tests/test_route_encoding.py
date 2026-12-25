@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.encoding import SMOOTHING, _fold_of, route_failure_rate
+from src.research.route_encoding import SMOOTHING, _fold_of, route_failure_rate
 
 IDS = np.arange(1, 401)
 PATH = pd.Series(np.where(IDS % 3 == 0, "a", "b"), index=IDS)

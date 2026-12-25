@@ -4,25 +4,7 @@ import pytest
 import xgboost as xgb
 from sklearn.metrics import average_precision_score
 
-from src.importance import (
-    FLAG_GROUP,
-    TOTAL_GROUP,
-    TreeEvaluator,
-    average_precision,
-    column_group,
-    mean_overlap,
-    permutation_drop,
-    survivors,
-    top,
-)
-
-
-def test_column_group():
-    assert column_group("route_flag") == (FLAG_GROUP, "flag")
-    assert column_group("cnt_total") == (TOTAL_GROUP, "count")
-    assert column_group("cnt_L3_S32") == ("L3_S32", "count")
-    assert column_group("cat_L3_S32_F3854") == ("L3_S32", "categorical")
-    assert column_group("L0_S1_F28") == ("L0_S1", "raw")
+from src.research.importance import TreeEvaluator, mean_overlap, permutation_drop, survivors, top
 
 
 @pytest.fixture(scope="module")
@@ -63,13 +45,6 @@ def test_margin_change_equals_full_rescoring(fitted):
     shuffled[:, [0, 2]] = x[order][:, [0, 2]]
     delta = TreeEvaluator(bst, x).margin_change({0: x[order, 0], 2: x[order, 2]})
     np.testing.assert_allclose(margin + delta, predict(bst, shuffled), atol=1e-4)
-
-
-def test_average_precision_equals_sklearn_with_ties():
-    rng = np.random.default_rng(2)
-    y = (rng.random(3000) < 0.05).astype(int)
-    for score in (rng.random(3000), rng.integers(0, 12, 3000) / 12, np.zeros(3000)):
-        assert average_precision(y, score) == pytest.approx(average_precision_score(y, score))
 
 
 def test_permutation_drop_ranks_signal_above_unused(fitted):

@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src import working_model as wm
+from src.model import working_model as wm
+from src.model.working_model import undersample
 
 
 @pytest.fixture(scope="module")
@@ -37,3 +38,20 @@ def test_too_few_passes_uses_all_of_them(pool):
     rows = np.concatenate([np.flatnonzero(y == 1), np.flatnonzero(y == 0)[:500]])
     model = wm.fit(x.iloc[rows].reset_index(drop=True), y[rows], seeds=(0,))
     assert model.pass_share == pytest.approx(wm.POOL_PCT / 100)
+
+
+def frame() -> tuple[pd.DataFrame, np.ndarray]:
+    rng = np.random.default_rng(0)
+    x = pd.DataFrame(rng.normal(size=(500, 2)).astype("float32"), columns=["a", "b"])
+    x.loc[:99, "b"] = np.nan
+    x["empty"] = np.float32(np.nan)
+    x["cat"] = pd.Categorical(rng.choice(["x", "y"], 500), categories=["y", "x"])
+    x.loc[:9, "cat"] = np.nan
+    return x, (np.arange(500) % 10 == 0).astype(int)
+
+
+def test_undersample_keeps_every_failure_and_the_missing_cells():
+    x, y = frame()
+    xs, ys = undersample(x, y, 100, seed=0)
+    assert ys.sum() == 50 and (ys == 0).sum() == 100
+    assert xs.b.isna().any() and xs["cat"].cat.categories.tolist() == ["y", "x"]

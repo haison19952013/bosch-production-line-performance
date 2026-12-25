@@ -28,9 +28,7 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 from xgboost import XGBClassifier
 
-from src.bootstrap import interval
-from src.encoding import route_failure_rate
-from src.features import (
+from src.features.tables import (
     category_value_counts,
     counts_with_flag,
     fit_category_codes,
@@ -38,11 +36,13 @@ from src.features import (
     kept_columns,
     load_ids,
 )
-from src.fold_data import load_fold_data, score_seeds
-from src.fold_report import boot_ap, summary
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import boot_ap, interval
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import score_seeds
+from src.research.reporting import md_table, summary
+from src.research.route_encoding import route_failure_rate
 from src.splits import assert_no_test, inner_time_split, load_timeline, rolling_folds
 
 SEEDS = (0, 1, 2)

@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.features import group_by_station
+from src.features.stations import group_by_station
 from src.my_dirs import PARQUET
 
 

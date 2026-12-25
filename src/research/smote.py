@@ -1,23 +1,14 @@
-"""Resampling for class imbalance, on top of imbalanced-learn.
+"""Synthetic failures for class imbalance, tested in week 8.1 and not used by S.
 
 Use on training rows only, after the time split. Resampling changes the class mix, so scores need
-``src.calibration.odds_correction``: keeping a share ``s`` of the passes and multiplying the
+``src.model.calibration.odds_correction``: keeping a share ``s`` of the passes and multiplying the
 failures by ``m`` (copies, synthetic rows or a weight) inflates the odds by ``m / s``.
 """
 
 import numpy as np
 import pandas as pd
 from imblearn.over_sampling import SMOTENC
-from imblearn.under_sampling import RandomUnderSampler
 from sklearn.neighbors import NearestNeighbors
-
-
-def undersample(x: pd.DataFrame, y: np.ndarray, n_passes: int, seed: int):
-    """All failures and ``n_passes`` random passes (imbalanced-learn), as (x, y)."""
-    sampler = RandomUnderSampler(sampling_strategy={0: n_passes}, random_state=seed)
-    sampler.fit_resample(np.arange(len(y)).reshape(-1, 1), y)  # row numbers only, to save memory
-    rows = sampler.sample_indices_
-    return x.iloc[rows].reset_index(drop=True), y[rows]
 
 
 def fill_missing(fit: pd.DataFrame, *others: pd.DataFrame) -> list[pd.DataFrame]:

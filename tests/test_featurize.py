@@ -3,7 +3,14 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
-from src.features import (
+from src.features.featurize import (
+    FeatureSpec,
+    add_route_flag,
+    build_features,
+    count_stations,
+    route_flag,
+)
+from src.features.tables import (
     CATEGORICAL,
     category_value_counts,
     counts_with_flag,
@@ -12,7 +19,6 @@ from src.features import (
     load_category_codes,
     load_features,
 )
-from src.featurize import FeatureSpec, build_features, count_stations
 from src.my_dirs import PARQUET
 
 NAN = np.nan
@@ -101,3 +107,15 @@ def test_same_features_as_the_training_tables():
     x, _, _ = load_features("true", kept_columns(), counts, ids)
     table = pd.concat([x, load_category_codes(ids, levels)], axis=1)
     pd.testing.assert_frame_equal(built, table, check_exact=True)
+
+
+def test_route_flag_needs_s32_and_no_s33():
+    counts = pd.DataFrame(
+        {"cnt_L3_S32": [1, 1, 0, 0], "cnt_L3_S33": [0, 2, 0, 3], "cnt_total": [5, 6, 7, 8]},
+        index=pd.Index([10, 11, 12, 13], name="Id"),
+    )
+    assert route_flag(counts).tolist() == [True, False, False, False]
+    out = add_route_flag(counts)
+    assert list(out.columns) == ["route_flag", "cnt_L3_S32", "cnt_L3_S33", "cnt_total"]
+    assert out.route_flag.dtype == "int8" and out.route_flag.tolist() == [1, 0, 0, 0]
+    assert "route_flag" not in counts.columns  # the input is not modified

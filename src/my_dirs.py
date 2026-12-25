@@ -7,7 +7,6 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 PARQUET = DATA / "parquet"
 DOCS = ROOT / "docs"
-CONFIGS = ROOT / "configs"  # model settings
 MODELS = ROOT / "models"  # trained models, git-ignored
 DOCS_DATA = DOCS / "data"  # data description, dictionary, profile, selected columns
 RESULTS = DOCS / "results"  # reports and figures written by scripts

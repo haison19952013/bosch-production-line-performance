@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.featurize import FeatureSpec, build_features
+from src.features.featurize import FeatureSpec, build_features
 from src.my_dirs import PARQUET
 from src.splits import Fold, pool_positions
 

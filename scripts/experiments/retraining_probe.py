@@ -38,14 +38,17 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src import working_model as wm
-from src.calibration import theory_threshold
-from src.features import keep_part_sql, load_ids
-from src.fold_report import COST_FN, COST_FP, boot_ap, summary
+from src.config import COST_FN, COST_FP
+from src.features.tables import keep_part_sql, load_ids
 from src.metrics import cost_at
+from src.model import working_model as wm
+from src.model.calibration import theory_threshold
+from src.model.operating_point import follow_recent_rate, time_batches
 from src.my_dirs import PARQUET, RESULTS
-from src.operating_point import follow_recent_rate, time_batches
-from src.reporting import md_table
+from src.research import fold_data as fd
+from src.research import fold_models as fm
+from src.research.bootstrap import boot_ap
+from src.research.reporting import md_table, summary
 from src.splits import load_timeline, rolling_folds
 
 SCORES = PARQUET / "retraining_scores.parquet"
@@ -81,11 +84,11 @@ def refit_scores(d, a, b, clock, t_max, delay) -> tuple[np.ndarray, np.ndarray, 
 
 def block_scores(k: int) -> pd.DataFrame:
     """Scores of every policy for the parts of block ``k``."""
-    d = wm.load_fold(k)
+    d = fd.load_fold(k)
     tl = load_timeline()
     delay = rolling_folds(tl)[k].delay
     times = tl.set_index("Id")[["t_min", "t_max"]].loc[d.ids_eval]
-    a, b = wm.matrices(d)
+    a, b = fd.matrices(d)
     out = pd.DataFrame({"Id": d.ids_eval, "fold": k + 1, "Response": d.y_eval})
     out["t_max"] = times.t_max.to_numpy()
     for clock in ("t_max", "t_min"):
@@ -118,7 +121,7 @@ def alert_scores(p: np.ndarray, t: np.ndarray, batch: np.ndarray, delay: float) 
 
 
 def main() -> None:
-    with ProcessPoolExecutor(wm.WORKERS) as pool:
+    with ProcessPoolExecutor(fm.WORKERS) as pool:
         if "report" in sys.argv[1:]:
             df = pd.read_parquet(SCORES)
         else:
@@ -126,7 +129,7 @@ def main() -> None:
             df.to_parquet(SCORES, index=False)
         y = df.Response.to_numpy()
         boot = boot_ap(pool, y, {n: df[n].to_numpy() for n in POLICIES})
-    saved = pd.read_parquet(PARQUET / wm.SCORES).set_index("Id").p
+    saved = pd.read_parquet(PARQUET / fm.SCORES).set_index("Id").p
     gap = float(np.abs(saved.loc[df.Id].to_numpy() - df[ONCE]).max())
     blocks = [g for _, g in df.groupby("fold")]
     labels = [g.Response.to_numpy() for g in blocks]

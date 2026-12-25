@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.calibration import (
+from src.model.calibration import (
     logit,
     odds_correction,
     raw_score_cut,

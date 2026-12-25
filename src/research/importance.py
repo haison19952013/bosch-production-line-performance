@@ -13,28 +13,7 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from src.features import station_of
-
-TOTAL_GROUP = "all stations (total count)"
-FLAG_GROUP = "route flag"  # built from L3_S32 and L3_S33, so it belongs to no single station
-
-
-def column_group(column: str) -> tuple[str, str]:
-    """(station, family) of a working-model column.
-
-    ``cnt_L3_S32`` -> ``("L3_S32", "count")``, ``cat_L3_S32_F3854`` -> ``("L3_S32",
-    "categorical")``, ``L3_S32_F3850`` -> ``("L3_S32", "raw")``. The route flag combines two
-    stations and ``cnt_total`` covers all of them, so each is its own group.
-    """
-    if column == "route_flag":
-        return FLAG_GROUP, "flag"
-    if column == "cnt_total":
-        return TOTAL_GROUP, "count"
-    if column.startswith("cnt_"):
-        return column.removeprefix("cnt_"), "count"
-    if column.startswith("cat_"):
-        return station_of(column.removeprefix("cat_")), "categorical"
-    return station_of(column), "raw"
+from src.metrics import average_precision
 
 
 class TreeEvaluator:
@@ -106,19 +85,6 @@ class TreeEvaluator:
             delta[rows] += self.tree_margin(i, rows, replaced)
             delta[rows] -= self.original[i][rows]
         return delta
-
-
-def average_precision(y: np.ndarray, score: np.ndarray) -> float:
-    """PR-AUC, equal to scikit-learn's ``average_precision_score`` (ties included) but faster.
-
-    Only the failures are sorted: with few of them, counting the rows at or above each failure's
-    score is cheaper than sorting every row.
-    """
-    pos = np.sort(score[y == 1])
-    counts = np.bincount(np.searchsorted(pos, score, side="right"), minlength=len(pos) + 1)
-    at_or_above = np.cumsum(counts[::-1])[::-1][1:]
-    failures_at_or_above = len(pos) - np.searchsorted(pos, pos, side="left")
-    return float(np.mean(failures_at_or_above / at_or_above))
 
 
 def _sigmoid(m: np.ndarray) -> np.ndarray:

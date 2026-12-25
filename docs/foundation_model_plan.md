@@ -95,7 +95,7 @@ The 702 raw columns of S were kept by a fill-rate rule fitted on the *train spli
 **Columns, per fold (at most 100).**
 1. Take the fold's training pool (all failures plus 30% of passes).
 2. Pool: route flag, 51 counts, categorical columns with levels fitted on the fold, and every numeric column that is at least 1% filled among the sampled passes and not constant.
-3. Fit XGBoost as in `src.working_model.fit` (seeds 0, 1, 2); rank by mean `total_gain`; keep the top 100 with positive gain.
+3. Fit XGBoost as in `src.model.working_model.fit` (seeds 0, 1, 2); rank by mean `total_gain`; keep the top 100 with positive gain.
 
 Do not use the permutation or SHAP rankings from 7.3: they were computed on the evaluation blocks. Ranking by XGBoost gain favours XGBoost; say so in the report.
 
@@ -207,7 +207,7 @@ Below 25% the noise is as large as the effects we look for. The paired differenc
 Update `PROGRESS.md`, roadmap section 5 and the 7.4 tick in `plan.md`.
 
 Implementation notes:
-- Reuse `src.working_model` (`load_fold`, `fit`), `rolling_folds`, `odds_correction`, `boot_ap`, `summary`, `md_table`. `Id` stays in a separate key file and never enters a model table.
+- Reuse `src.model.working_model.fit`, `src.research.fold_data.load_fold`, `rolling_folds`, `odds_correction`, `boot_ap`, `summary`, `md_table`. `Id` stays in a separate key file and never enters a model table.
 - Convert context draws and query rows to one `TableTensor` before splitting. NVIDIA warns that converting them separately can number categories differently and change predictions silently [S7].
 - Declare `cat_*` as categorical and all other features as numerical explicitly; do not trust type inference for counts and the flag.
 - Take the failure column of the output by name (`"1"`), not by position.

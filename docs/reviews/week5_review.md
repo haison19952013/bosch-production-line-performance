@@ -6,20 +6,20 @@ Use this to check week 5 yourself: what exists, what the numbers are, what you s
 
 The plan says: one command rebuilds the feature table, and the ablation table shows which feature families help.
 
-- **One command rebuilds the feature table:** done. `uv run python src/build.py` rebuilds every Parquet file in dependency order, now including `path_features` (`--list` shows the 8 steps). The model-ready table itself is assembled in memory by [src/features.py](../../src/features.py) and [feature_ablation.py](../../scripts/experiments/feature_ablation.py), not stored.
+- **One command rebuilds the feature table:** done. `uv run python src/build.py` rebuilds every Parquet file in dependency order, now including `path_features` (`--list` shows the 8 steps). The model-ready table itself is assembled in memory by [src/research/extra_features.py](../../src/research/extra_features.py) and [feature_ablation.py](../../scripts/experiments/feature_ablation.py), not stored.
 - **Ablation table shows which families help:** done, with an honest answer: none beyond the route. Table: [feature_ablation.md](../results/feature_ablation.md).
 
 ## 2. Deliverables
 
 | Plan deliverable | Where | Check |
 |---|---|---|
-| Feature pipeline script | [make_path_features.py](../../scripts/features/make_path_features.py), [make_date_features.py](../../scripts/features/make_date_features.py), helpers in [src/features.py](../../src/features.py) | First and last timestamp, total time, time per line, visited-station code |
+| Feature pipeline script | [make_path_features.py](../../scripts/features/make_path_features.py), [make_date_features.py](../../scripts/features/make_date_features.py), helpers in [src/research/extra_features.py](../../src/research/extra_features.py) | First and last timestamp, total time, time per line, visited-station code |
 | Ablation table | [feature_ablation.md](../results/feature_ablation.md), from [feature_ablation.py](../../scripts/experiments/feature_ablation.py) | 21 configurations, 3 seeds, paired bootstrap |
 | Reason for each family | The log in [PROGRESS.md](../../PROGRESS.md) (the plan names `DECISIONS.md`; the repo uses PROGRESS.md) | Section 3 below |
 | DuckDB window-function drill | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 
-Tests: [tests/test_features.py](../../tests/test_features.py) covers the new helpers (41 tests in total, all pass).
+Tests: [tests/test_extra_features.py](../../tests/test_extra_features.py) covers the new helpers (41 tests in total, all pass).
 
 ## 3. Key numbers
 
