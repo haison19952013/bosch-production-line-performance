@@ -15,9 +15,9 @@ The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1
 
 | Subtask | Where | Check |
 |---|---|---|
-| 8.1 Sampling methods | [src/sampling.py](../../src/sampling.py), [sampling_methods.md](../results/sampling_methods.md) | 18 methods, evaluation blocks never resampled |
-| 8.1 Settings search | [src/tuning.py](../../src/tuning.py), [bayes_search.md](../results/bayes_search.md) | `BayesSearchCV`, 40 settings tried, rule written before the run |
-| 8.1 New working model S | [src/working_model.py](../../src/working_model.py) | Settings, fitting and scoring in one place |
+| 8.1 Sampling methods | [src/research/smote.py](../../src/research/smote.py), [sampling_methods.md](../results/sampling_methods.md) | 18 methods, evaluation blocks never resampled |
+| 8.1 Settings search | [src/research/tuning.py](../../src/research/tuning.py), [bayes_search.md](../results/bayes_search.md) | `BayesSearchCV`, 40 settings tried, rule written before the run |
+| 8.1 New working model S | [src/model/working_model.py](../../src/model/working_model.py) | Settings in [config.json](../../config.json) |
 | 8.1 Alert rule, checked again | [operating_point.md](../results/operating_point.md) | Same criterion as 7.2, other winner |
 | 8.1 Importance, run again | [importance_stability.md](../results/importance_stability.md), [station_note.md](../station_note.md) | |
 | 8.2 Error analysis | [error_analysis.md](../results/error_analysis.md), [s24_burst.md](../results/s24_burst.md) | By slice, block and line; worst misses and false alarms |
@@ -113,7 +113,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 
 ## 5. To do and record (yours)
 
-- **Your own bootstrap (the plan's practice item):** resample parts, then blocks of time, and return an interval for PR-AUC and MCC. Write it before you read [src/bootstrap.py](../../src/bootstrap.py) and `time_block_interval` in [src/fold_report.py](../../src/fold_report.py), then compare.
+- **Your own bootstrap (the plan's practice item):** resample parts, then blocks of time, and return an interval for PR-AUC and MCC. Write it before you read [src/research/bootstrap.py](../../src/research/bootstrap.py) and `time_block_interval` in [src/research/bootstrap.py](../../src/research/bootstrap.py), then compare.
 - **Theory:** search with early stopping, bootstrap intervals, reading learning curves.
 - **Plan materials:** the Optuna page and the scikit-learn page on `learning_curve`. Tick them in the sheet when read.
 - **Mock interview 1 (45 minutes), recorded:** classification, imbalance, XGBoost, leakage.

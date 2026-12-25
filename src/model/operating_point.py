@@ -6,8 +6,8 @@ timestamp is ``delay`` in the past, the same rule as the purge in ``src.splits.r
 
 import numpy as np
 
-from src.calibration import logit
 from src.config import RECENT_PARTS
+from src.model.calibration import logit
 
 
 def trailing_failure_rate(

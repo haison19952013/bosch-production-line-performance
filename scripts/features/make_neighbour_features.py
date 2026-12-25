@@ -1,6 +1,6 @@
 """Neighbour-in-time features for every part (a benchmark, never the working model).
 
-No label is used. Three variants of `src.neighbours.neighbour_features`, with their columns
+No label is used. Three variants of `src.research.neighbours.neighbour_features`, with their columns
 prefixed:
 - `nb_lab_*`: the population is the labelled parts only;
 - `nb_full_*`: the population is the labelled parts plus the unlabelled Kaggle test parts
@@ -20,7 +20,7 @@ Usage: uv run python scripts/features/make_neighbour_features.py
 import pandas as pd
 
 from src.my_dirs import PARQUET
-from src.neighbours import FEATURES, neighbour_features, shuffle_ids_within_start_time
+from src.research.neighbours import FEATURES, neighbour_features, shuffle_ids_within_start_time
 
 SEED = 0
 

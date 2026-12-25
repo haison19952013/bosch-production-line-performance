@@ -17,7 +17,7 @@ The plan says: without notes, explain what eight XGBoost hyperparameters do and 
 | One-page hyperparameter explainer | **Not done. Yours to do.** | Section 5 |
 | Interview answer: why XGBoost over a neural network | **Not done. Yours to do.** | Section 5 |
 
-Beyond the plan: [route_analysis.md](../results/route_analysis.md) and [route_flag_check.md](../results/route_flag_check.md) (the main finding), [src/evaluation.py](../../src/evaluation.py) (shared holdout table).
+Beyond the plan: [route_analysis.md](../results/route_analysis.md) and [route_flag_check.md](../results/route_flag_check.md) (the main finding), [src/research/reporting.py](../../src/research/reporting.py) (shared holdout table).
 
 ## 3. Key numbers
 

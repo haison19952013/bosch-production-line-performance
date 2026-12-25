@@ -3,90 +3,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.features import (
+from src.features.tables import (
     SALT,
-    add_route_flag,
-    bucket_paths,
     category_value_counts,
     fit_category_codes,
-    group_by_station,
     keep_part_sql,
-    line_durations,
-    line_of,
     load_category_codes,
-    missing_indicators,
-    path_codes,
-    route_flag,
     sample_where,
-    station_of,
 )
-
-DATE_COLS = ["L0_S0_D1", "L0_S0_D2", "L0_S1_D3", "L1_S5_D4"]
-NAN = np.nan
-
-
-def test_line_of():
-    assert line_of("L3_S32_D3851") == "L3"
-
-
-def test_line_durations_last_minus_first_per_line_nan_when_skipped():
-    x = np.array(
-        [
-            [10, 12, 15, NAN],  # line 0 only: 15 - 10
-            [NAN, NAN, 20, 30],  # line 0 one stamp (0), line 1 one stamp (0)
-            [NAN, NAN, NAN, NAN],  # visits nothing
-        ],
-        dtype="float32",
-    )
-    out = line_durations(x, DATE_COLS)
-    assert out["line_dur_L0"].tolist()[:2] == [5.0, 0.0]
-    assert np.isnan(out["line_dur_L0"][2])
-    assert np.isnan(out["line_dur_L1"][0])
-    assert out["line_dur_L1"][1] == 0.0
-
-
-def test_path_codes_mark_visited_stations_in_first_seen_order():
-    x = np.array([[1, NAN, 2, NAN], [NAN, 3, NAN, 4], [NAN] * 4], dtype="float32")
-    # stations in order: L0_S0, L0_S1, L1_S5
-    assert path_codes(x, DATE_COLS).tolist() == ["110", "101", "000"]
-
-
-def test_bucket_paths_ranks_by_train_frequency_and_pools_rare_and_unseen():
-    train = pd.Series(["a"] * 5 + ["b"] * 3 + ["c"])
-    codes = pd.Series(["b", "a", "c", "z"])
-    out = bucket_paths(codes, train, min_count=3)
-    assert out.tolist() == [1, 0, -1, -1]  # a most common (0), b next (1), rare and unseen -1
-
-
-def test_missing_indicators():
-    x = pd.DataFrame({"a": [1.0, NAN], "b": [NAN, NAN]})
-    out = missing_indicators(x)
-    assert out.columns.tolist() == ["na_a", "na_b"]
-    assert out.to_numpy().tolist() == [[0, 1], [1, 1]]
-
-
-def test_station_of_numeric_and_date_names():
-    assert station_of("L3_S32_F3850") == "L3_S32"
-    assert station_of("L0_S0_D1") == "L0_S0"
-    with pytest.raises(ValueError):
-        station_of("Response")
-
-
-def test_group_by_station_keeps_first_seen_order():
-    cols = ["L0_S1_F2", "L0_S0_F0", "L0_S1_F4", "L3_S32_D3851"]
-    assert group_by_station(cols) == {"L0_S1": [0, 2], "L0_S0": [1], "L3_S32": [3]}
-
-
-def test_route_flag_needs_s32_and_no_s33():
-    counts = pd.DataFrame(
-        {"cnt_L3_S32": [1, 1, 0, 0], "cnt_L3_S33": [0, 2, 0, 3], "cnt_total": [5, 6, 7, 8]},
-        index=pd.Index([10, 11, 12, 13], name="Id"),
-    )
-    assert route_flag(counts).tolist() == [True, False, False, False]
-    out = add_route_flag(counts)
-    assert list(out.columns) == ["route_flag", "cnt_L3_S32", "cnt_L3_S33", "cnt_total"]
-    assert out.route_flag.dtype == "int8" and out.route_flag.tolist() == [1, 0, 0, 0]
-    assert "route_flag" not in counts.columns  # the input is not modified
 
 
 def test_sample_where_text_is_unchanged():
@@ -132,7 +56,7 @@ def test_sample_where_matches_keep_part_sql_inside_the_split(con):
 def test_load_features_returns_rows_in_id_order(tmp_path, monkeypatch):
     import numpy as np
 
-    import src.features as features
+    import src.features.tables as features
 
     n_parts = 3000
     ids = np.random.default_rng(0).permutation(np.arange(100, 100 + n_parts))  # shuffled on disk

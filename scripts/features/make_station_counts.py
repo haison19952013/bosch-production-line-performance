@@ -15,7 +15,7 @@ import sys
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.featurize import count_stations
+from src.features.featurize import count_stations
 from src.my_dirs import PARQUET
 
 

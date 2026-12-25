@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
-from sklearn.metrics import matthews_corrcoef
+from sklearn.metrics import average_precision_score, matthews_corrcoef
 
 from src import metrics as m
+from src.metrics import average_precision
 
 
 def make(n=400, rate=0.1, seed=3):
@@ -47,3 +48,10 @@ def test_recall_and_precision_at_rate():
     assert m.recall_at_rate(y, s, 0.1) == 0.5  # top 1 part holds one of two failures
     assert m.precision_at_rate(y, s, 0.1) == 1.0
     assert m.recall_at_rate(y, s, 1.0) == 1.0
+
+
+def test_average_precision_equals_sklearn_with_ties():
+    rng = np.random.default_rng(2)
+    y = (rng.random(3000) < 0.05).astype(int)
+    for score in (rng.random(3000), rng.integers(0, 12, 3000) / 12, np.zeros(3000)):
+        assert average_precision(y, score) == pytest.approx(average_precision_score(y, score))

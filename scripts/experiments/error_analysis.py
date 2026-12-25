@@ -30,14 +30,18 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 from sklearn.model_selection import GroupKFold
 
-from src import working_model as wm
-from src.calibration import theory_threshold
 from src.config import COST_FN, COST_FP
-from src.errors import copy_flags, dispersion
-from src.features import CATEGORICAL, counts_with_flag, load_timing
+from src.features.tables import CATEGORICAL, counts_with_flag
 from src.metrics import recall_at_rate
+from src.model import working_model as wm
+from src.model.calibration import theory_threshold
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research import fold_data as fd
+from src.research import fold_models as fm
+from src.research.bootstrap import dispersion
+from src.research.extra_features import load_timing
+from src.research.neighbours import copy_flags
+from src.research.reporting import md_table
 from src.splits import load_timeline
 
 THRESHOLD = theory_threshold(COST_FP, COST_FN)
@@ -53,7 +57,7 @@ SLICES = (
 
 def load() -> pd.DataFrame:
     """Every evaluation part with its score, flag, slice, lines visited and repeat status."""
-    df = pd.read_parquet(PARQUET / wm.SCORES)
+    df = pd.read_parquet(PARQUET / fm.SCORES)
     tl = load_timeline()
     df = df.merge(tl[["Id", "t_min", "t_max"]], on="Id")
     cnt = counts_with_flag().loc[df.Id].reset_index(drop=True)
@@ -85,8 +89,8 @@ def load() -> pd.DataFrame:
 
 def hindsight(k: int) -> pd.DataFrame:
     """Out-of-fold scores of S refitted with labels of block ``k``, parts off the route only."""
-    d = wm.load_fold(k)
-    a, b = wm.matrices(d)
+    d = fd.load_fold(k)
+    a, b = fd.matrices(d)
     keep_a, keep_b = (a.route_flag == 0).to_numpy(), (b.route_flag == 0).to_numpy()
     a, b = a[keep_a].reset_index(drop=True), b[keep_b].reset_index(drop=True)
     ya, yb = d.y_train[keep_a], d.y_eval[keep_b]
@@ -239,7 +243,7 @@ def part_list(g: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     df = load()
-    with ProcessPoolExecutor(wm.WORKERS) as pool:
+    with ProcessPoolExecutor(fm.WORKERS) as pool:
         h = pd.concat(pool.map(hindsight, range(4)), ignore_index=True)
     h = h.merge(df[["Id", "p"]].rename(columns={"p": "S"}), on="Id")
     y = df.Response == 1

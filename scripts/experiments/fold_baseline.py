@@ -24,9 +24,7 @@ import pandas as pd
 from sklearn.metrics import average_precision_score
 from xgboost import XGBClassifier
 
-from src.bootstrap import interval, paired_bootstrap
-from src.calibration import odds_correction
-from src.features import (
+from src.features.tables import (
     SAMPLE_PASS_PCT,
     counts_with_flag,
     keep_part_sql,
@@ -34,8 +32,10 @@ from src.features import (
     load_features,
 )
 from src.metrics import recall_at_rate
+from src.model.calibration import odds_correction
 from src.my_dirs import RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import interval, paired_bootstrap
+from src.research.reporting import md_table
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 N_BOOT = 200

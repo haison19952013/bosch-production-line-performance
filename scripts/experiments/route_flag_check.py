@@ -12,9 +12,9 @@ Usage: uv run python scripts/experiments/route_flag_check.py
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.features import route_flag
+from src.features.featurize import route_flag
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 
 def main() -> None:

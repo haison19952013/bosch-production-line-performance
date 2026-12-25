@@ -16,7 +16,7 @@ import duckdb
 import pandas as pd
 
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 MAX_GAP = 3
 

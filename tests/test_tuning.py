@@ -5,7 +5,7 @@ from imblearn.under_sampling import RandomUnderSampler
 from sklearn.base import clone
 from skopt.space import Integer, Real
 
-from src.tuning import RatioXGB, bayes_search
+from src.research.tuning import RatioXGB, bayes_search
 
 
 @pytest.fixture(scope="module")

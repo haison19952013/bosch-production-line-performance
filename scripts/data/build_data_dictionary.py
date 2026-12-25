@@ -17,7 +17,7 @@ import duckdb
 import pandas as pd
 
 from src.my_dirs import DOCS_DATA, PARQUET, raw_csv
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 NUMERIC = (PARQUET / "train_numeric.parquet").as_posix()
 DATE = (PARQUET / "train_date.parquet").as_posix()

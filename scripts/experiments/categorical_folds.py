@@ -30,18 +30,19 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.bootstrap import interval, paired_bootstrap
-from src.features import (
+from src.features.tables import (
     SAMPLE_PASS_PCT,
     category_value_counts,
     counts_with_flag,
     fit_category_codes,
     kept_columns,
 )
-from src.fold_data import load_fold_data, score_seeds
 from src.metrics import recall_at_rate
 from src.my_dirs import RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import interval, paired_bootstrap
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import score_seeds
+from src.research.reporting import md_table
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 SEEDS = (0, 1, 2)

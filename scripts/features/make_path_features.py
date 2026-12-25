@@ -5,7 +5,7 @@ For each part:
 - `n_stations`: how many stations the part visited.
 - `path_code`: one 0/1 character per station (visited or not); parts with the same code took
   the same route. Rare codes are bucketed later, inside the training split
-  (`src.features.bucket_paths`).
+  (`src.research.extra_features.bucket_paths`).
 
 Writes data/parquet/path_features.parquet or, with the argument `test`,
 data/parquet/test_path_features.parquet (unlabelled Kaggle test parts). The test file must have the
@@ -20,8 +20,9 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.features import group_by_station, line_durations, path_codes
+from src.features.stations import group_by_station
 from src.my_dirs import PARQUET
+from src.research.extra_features import line_durations, path_codes
 
 
 def main() -> None:

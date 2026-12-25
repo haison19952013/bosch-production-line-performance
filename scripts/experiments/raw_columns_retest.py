@@ -17,13 +17,18 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.bootstrap import interval
-from src.features import category_value_counts, counts_with_flag, fit_category_codes, kept_columns
-from src.fold_data import load_fold_data, score_seeds
-from src.fold_report import boot_ap, summary
+from src.features.tables import (
+    category_value_counts,
+    counts_with_flag,
+    fit_category_codes,
+    kept_columns,
+)
 from src.metrics import recall_at_rate
 from src.my_dirs import RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import boot_ap, interval
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import score_seeds
+from src.research.reporting import md_table, summary
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 SETTING = {"n_estimators": 200, "learning_rate": 0.05, "max_depth": 3, "n_jobs": 5}

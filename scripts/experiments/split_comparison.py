@@ -25,18 +25,15 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 from sklearn.model_selection import KFold, StratifiedKFold
 
-from src.calibration import theory_threshold
 from src.config import COST_FN, COST_FP
-from src.features import (
-    category_value_counts,
-    counts_with_flag,
-    fit_category_codes,
-)
-from src.fold_data import load_fold_data, score_seeds
+from src.features.tables import category_value_counts, counts_with_flag, fit_category_codes
 from src.metrics import cost_at, recall_at_rate
+from src.model.calibration import theory_threshold
 from src.my_dirs import PARQUET, RESULTS
-from src.neighbours import nb_columns
-from src.reporting import md_table
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import score_seeds
+from src.research.neighbours import nb_columns
+from src.research.reporting import md_table
 from src.splits import Fold, assert_no_test, load_timeline, rolling_folds
 
 MIN_COUNT = 100

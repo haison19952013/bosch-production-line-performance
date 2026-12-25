@@ -12,7 +12,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 from src.my_dirs import DOCS_DATA, PARQUET
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 SRC = (PARQUET / "train_numeric.parquet").as_posix()
 OUT = DOCS_DATA / "profile_numeric.md"

@@ -29,9 +29,7 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 from xgboost import XGBClassifier
 
-from src.bootstrap import interval, paired_bootstrap
-from src.encoding import SMOOTHING, route_failure_rate
-from src.features import (
+from src.features.tables import (
     SAMPLE_PASS_PCT,
     category_value_counts,
     counts_with_flag,
@@ -40,10 +38,13 @@ from src.features import (
     kept_columns,
     load_features,
 )
-from src.fold_data import load_fold_data, score_seeds
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import interval, paired_bootstrap
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import score_seeds
+from src.research.reporting import md_table
+from src.research.route_encoding import SMOOTHING, route_failure_rate
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
 TOP_K = 50

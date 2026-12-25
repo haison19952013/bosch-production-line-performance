@@ -12,7 +12,7 @@ odds-corrected for its pass share and failure weight. Methods:
 - RandomOverSampler: failures repeated until they equal the passes
 - SMOTENC: synthetic failures until they equal the passes. It rejects missing cells, so they are
   filled first (median, category "missing"); the same filled data with a weight is the control
-- SMOTE adapted to missing cells (``src.sampling.smote_missing``), which needs no filling
+- SMOTE adapted to missing cells (``src.research.smote.smote_missing``), which needs no filling
 
 The samplers are those of imbalanced-learn.
 
@@ -41,8 +41,7 @@ import pandas as pd
 from imblearn.over_sampling import RandomOverSampler
 from sklearn.metrics import average_precision_score
 
-from src.calibration import odds_correction
-from src.features import (
+from src.features.tables import (
     SAMPLE_PASS_PCT,
     category_value_counts,
     counts_with_flag,
@@ -51,13 +50,15 @@ from src.features import (
     kept_columns,
     load_ids,
 )
-from src.fold_data import WEEK7_PARAMS, fit_seeds, load_fold_data
-from src.fold_report import boot_ap, summary
+from src.model.calibration import odds_correction
+from src.model.working_model import undersample
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
-from src.sampling import fill_missing, smote_missing, smotenc, undersample
+from src.research.bootstrap import boot_ap
+from src.research.fold_data import load_fold_data
+from src.research.fold_models import WEEK7_PARAMS, WEEK7_SCORES, WORKERS, fit_seeds
+from src.research.reporting import md_table, summary
+from src.research.smote import fill_missing, smote_missing, smotenc
 from src.splits import assert_no_test, load_timeline, rolling_folds
-from src.working_model import WEEK7_SCORES, WORKERS
 
 SCORES = PARQUET / "sampling_scores.parquet"
 INFO = PARQUET / "sampling_info.parquet"
@@ -134,7 +135,7 @@ def run_method(m: Method, x, y, in_sample, x_eval, n_passes: int) -> tuple[np.nd
         raw.append(model.predict_proba(xe)[:, 1])
         inflation.append(weight * ya.sum() / n_fail / share)
         rows_used += len(ya)
-    # averaged before the correction, as in src.fold_data.score_seeds
+    # averaged before the correction, as in src.research.fold_models.score_seeds
     return odds_correction(np.mean(raw, axis=0), 1.0, float(np.mean(inflation))), rows_used
 
 

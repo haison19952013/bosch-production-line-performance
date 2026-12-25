@@ -13,10 +13,10 @@ Usage: uv run python scripts/experiments/bootstrap_intervals.py
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.bootstrap import interval, paired_bootstrap
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.bootstrap import interval, paired_bootstrap
+from src.research.reporting import md_table
 
 N_BOOT = 500
 SEED = 0

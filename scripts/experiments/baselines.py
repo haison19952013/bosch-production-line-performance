@@ -28,7 +28,7 @@ from src.metrics import (
     recall_at_rate,
 )
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research.reporting import md_table
 
 NUMERIC = PARQUET / "train_numeric.parquet"
 SAMPLE = PARQUET / "train_numeric_sample10.parquet"

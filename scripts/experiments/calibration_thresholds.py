@@ -36,15 +36,8 @@ from sklearn.metrics import (  # noqa: E402
 )
 from xgboost import XGBClassifier  # noqa: E402
 
-from src.calibration import (  # noqa: E402
-    logit,
-    odds_correction,
-    raw_score_cut,
-    reliability_table,
-    theory_threshold,
-)
 from src.config import COST_FN, COST_FP  # noqa: E402
-from src.features import (  # noqa: E402
+from src.features.tables import (  # noqa: E402
     SAMPLE_PASS_PCT,
     counts_with_flag,
     kept_columns,
@@ -52,8 +45,15 @@ from src.features import (  # noqa: E402
     sample_where,
 )
 from src.metrics import best_cost_threshold, best_mcc_threshold, cost_at  # noqa: E402
+from src.model.calibration import (  # noqa: E402
+    logit,
+    odds_correction,
+    raw_score_cut,
+    reliability_table,
+    theory_threshold,
+)
 from src.my_dirs import RESULTS  # noqa: E402
-from src.reporting import md_table  # noqa: E402
+from src.research.reporting import md_table  # noqa: E402
 
 SEED = 0
 PASS_PCT = SAMPLE_PASS_PCT  # the 10% working sample

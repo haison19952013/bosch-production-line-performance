@@ -30,14 +30,14 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import matthews_corrcoef
 
-from src.calibration import theory_threshold
 from src.config import COST_FN, COST_FP, RECENT_PARTS
 from src.metrics import best_cost_threshold
+from src.model.calibration import theory_threshold
+from src.model.operating_point import flag_top, follow_recent_rate, time_batches
 from src.my_dirs import PARQUET, RESULTS
-from src.operating_point import flag_top, follow_recent_rate, time_batches
-from src.reporting import md_table
+from src.research.fold_models import SCORES, WORKERS, fold_scores
+from src.research.reporting import md_table
 from src.splits import load_timeline, rolling_folds
-from src.working_model import SCORES, WORKERS, fold_scores
 
 THRESHOLD = theory_threshold(COST_FP, COST_FN)
 N_BATCHES, OTHER_WINDOWS = 10, (50_000, 200_000)

@@ -19,8 +19,8 @@ Do the [leakage lab](../../exercises/leakage/README.md) before you read sections
 | Subtask | Where | Check |
 |---|---|---|
 | 6.1 Rolling folds and test guard | [src/splits.py](../../src/splits.py), [fold_baseline.md](../results/fold_baseline.md) | 4 blocks, 3,500 failures, `assert_no_test` |
-| 6.2 Categorical columns | [src/features.py](../../src/features.py), [categorical_folds.md](../results/categorical_folds.md) | Levels fitted per fold |
-| 6.3 Neighbour benchmark | [src/neighbours.py](../../src/neighbours.py), [neighbour_benchmark.md](../results/neighbour_benchmark.md), [neighbour_copies.md](../results/neighbour_copies.md) | Benchmark only, risk 11 in [leakage_risks.md](../data/leakage_risks.md) |
+| 6.2 Categorical columns | [src/features/tables.py](../../src/features/tables.py), [categorical_folds.md](../results/categorical_folds.md) | Levels fitted per fold |
+| 6.3 Neighbour benchmark | [src/research/neighbours.py](../../src/research/neighbours.py), [neighbour_benchmark.md](../results/neighbour_benchmark.md), [neighbour_copies.md](../results/neighbour_copies.md) | Benchmark only, risk 11 in [leakage_risks.md](../data/leakage_risks.md) |
 | 6.4 Validation report | [validation_report.md](../validation_report.md) | Split schemes, selection leakage, leaked encoding |
 | 6.5 Kaggle submission files | `data/submissions/` (git-ignored), [kaggle_submission.md](../results/kaggle_submission.md) | Uploaded by you, scores in section 3 |
 | Leakage lab | **Not done. Yours to do.** Guide in [exercises/leakage/](../../exercises/leakage/README.md) | Section 5 |

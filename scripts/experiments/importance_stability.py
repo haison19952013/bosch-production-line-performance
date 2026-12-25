@@ -42,23 +42,17 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from src import working_model as wm
-from src.calibration import theory_threshold
 from src.config import COST_FN, COST_FP
-from src.features import CATEGORICAL, counts_with_flag
-from src.importance import (
-    FLAG_GROUP,
-    TOTAL_GROUP,
-    TreeEvaluator,
-    average_precision,
-    column_group,
-    mean_overlap,
-    permutation_drop,
-    survivors,
-    top,
-)
+from src.features.stations import FLAG_GROUP, TOTAL_GROUP, column_group
+from src.features.tables import CATEGORICAL, counts_with_flag
+from src.metrics import average_precision
+from src.model import working_model as wm
+from src.model.calibration import theory_threshold
 from src.my_dirs import PARQUET, RESULTS
-from src.reporting import md_table
+from src.research import fold_data as fd
+from src.research import fold_models as fm
+from src.research.importance import TreeEvaluator, mean_overlap, permutation_drop, survivors, top
+from src.research.reporting import md_table
 
 SEEDS, REPEATS, TOP_COLUMNS, TOP_STATIONS = wm.SEEDS, 3, 20, 10
 ROUTE = "L3_S32, L3_S33 and route flag"
@@ -149,8 +143,8 @@ def shuffle_groups(columns: list[str]) -> tuple[dict[str, list[int]], dict[str, 
 
 def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict]:
     """Column importances, group importances, reasons of the flagged parts and checks of a fold."""
-    d = wm.load_fold(k)
-    a, b = wm.matrices(d)
+    d = fd.load_fold(k)
+    a, b = fd.matrices(d)
     y, columns = d.y_eval, list(b.columns)
     model = wm.fit(a, d.y_train)
     boosters = [m.get_booster() for m in model.models]
@@ -158,7 +152,7 @@ def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict
     dm = xgb.DMatrix(x, feature_names=columns, feature_types=types, nthread=wm.PARAMS["n_jobs"])
     margins = [m.predict(dm, output_margin=True).astype("float64") for m in boosters]
     prob = model.predict(b)
-    saved = pd.read_parquet(PARQUET / wm.SCORES)
+    saved = pd.read_parquet(PARQUET / fm.SCORES)
     saved = saved[saved.fold == k + 1]
     flagged = saved.p_alert.to_numpy() >= theory_threshold(COST_FP, COST_FN)
 
@@ -211,7 +205,7 @@ def measure_fold(k: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict
 
 def visit_rates(stations: list[str]) -> pd.DataFrame:
     """Failure rate of parts with and without a measurement at each station, per block."""
-    scores = pd.read_parquet(PARQUET / wm.SCORES)
+    scores = pd.read_parquet(PARQUET / fm.SCORES)
     cnt = counts_with_flag().loc[scores.Id]
     y, fold = scores.Response.to_numpy(), scores.fold.to_numpy()
     rows = []
@@ -233,7 +227,7 @@ def visit_rates(stations: list[str]) -> pd.DataFrame:
 
 def route_table() -> pd.DataFrame:
     """Failure rate on the flagged route by the ``L3_S32_F3854`` code and a visit to L3_S38."""
-    scores = pd.read_parquet(PARQUET / wm.SCORES)
+    scores = pd.read_parquet(PARQUET / fm.SCORES)
     cnt = counts_with_flag().loc[scores.Id]
     code = pd.read_parquet(CATEGORICAL, columns=["Id", "L3_S32_F3854"]).set_index("Id")
     df = scores.assign(
@@ -325,7 +319,7 @@ def column_table(col: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    with ProcessPoolExecutor(wm.WORKERS) as pool:
+    with ProcessPoolExecutor(fm.WORKERS) as pool:
         cols, stations, reasons, checks = zip(*pool.map(measure_fold, range(4)), strict=True)
     col = pd.concat(cols).reset_index().set_index(["fold", "column"])
     st = pd.concat(stations).rename_axis("group").reset_index().set_index(["fold", "group"])

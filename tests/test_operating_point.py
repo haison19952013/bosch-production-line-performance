@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.operating_point import (
+from src.model.operating_point import (
     flag_top,
     follow_recent_rate,
     match_mean,

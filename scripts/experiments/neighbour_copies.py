@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 
 from src.my_dirs import PARQUET, RESULTS
-from src.neighbours import neighbour_features
-from src.reporting import md_table
+from src.research.neighbours import neighbour_features
+from src.research.reporting import md_table
 from src.splits import load_timeline
 
 SEED = 0

@@ -15,9 +15,9 @@ import numpy as np
 import pandas as pd
 from xgboost import XGBClassifier
 
-from src.featurize import FeatureSpec, build_features
+from src.features.featurize import FeatureSpec, build_features
 from src.manifest import sha256_file
-from src.working_model import WorkingModel
+from src.model.working_model import WorkingModel
 
 
 @dataclass

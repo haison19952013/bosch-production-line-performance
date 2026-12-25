@@ -23,13 +23,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.bundle import Bundle, save_bundle
-from src.calibration import theory_threshold
 from src.config import CONFIG_FILE, load_config
 from src.manifest import TRAINING_FILES, check, sha256_json
+from src.model.bundle import Bundle, save_bundle
+from src.model.calibration import theory_threshold
+from src.model.working_model import category_candidates, fit, load_training
 from src.my_dirs import MODELS, ROOT
 from src.splits import assert_no_test, load_timeline, pool_positions, rolling_folds
-from src.working_model import category_candidates, fit, load_training
 
 LIBRARIES = ("xgboost", "imbalanced-learn", "scikit-learn", "numpy", "pandas", "pyarrow", "duckdb")
 
