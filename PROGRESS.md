@@ -8,7 +8,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 |---|---|---|
 | 1 to 6 | Project part done | Review sheets in [docs/reviews/](docs/reviews/). Practice, reading and interview items are tracked in the sheet. |
 | 7 | 7.1 to 7.3 done, 7.4 on hold | 7.4 (NVIDIA model) waits for a better network. Review: [docs/reviews/week7_review.md](docs/reviews/week7_review.md). |
-| 8 | 8.1 and 8.2 done | 8.1 changed the settings of S and its alert rule. 8.3 (the one-shot test) waits for the 7.4 decision and for the choice of a retraining policy. |
+| 8 | 8.1 and 8.2 done | Review: [docs/reviews/week8_review.md](docs/reviews/week8_review.md). 8.1 changed the settings of S and its alert rule. 8.3 (the one-shot test) waits for the 7.4 decision and for the choice of a retraining policy. |
 
 ## Log
 

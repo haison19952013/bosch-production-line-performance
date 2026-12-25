@@ -28,6 +28,7 @@ Predict which parts fail the final quality check (`Response = 1`, about 0.58%) f
 - Never use `Id`, the `Id` gap to a neighbouring part, or any copy-of-record feature in the working model (leakage risk 11 in `docs/data/leakage_risks.md`). Such features may only appear in a benchmark labelled `dataset_conditional`.
 - The test split has been viewed in earlier reports (weeks 2 to 4, cited in week 3 decisions). Nothing chosen after 2026-12-20 may use it; selection runs on rolling time-ordered folds inside train and valid, and the final number comes from one locked run of a pre-registered pipeline (see the roadmap, section 3).
 - Features are anonymized. Do not claim physical causes.
+- Every week has a self-review sheet `docs/reviews/week<N>_review.md` (weeks 8b to 8d: `week8b_review.md` and so on), with the same nine sections as the earlier ones and linked in `docs/README.md`. Write it when the project part of the week is done, say what is still open, and update it when the week closes.
 - Log progress per week in `PROGRESS.md`, including every sampling, feature-family and modeling decision with its reason.
 
 ## Layout
