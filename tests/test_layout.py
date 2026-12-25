@@ -17,7 +17,7 @@ ALLOWED = {
     "features": BASICS | {"features"},
     "model": BASICS | {"features", "model"},
     "research": BASICS | {"features", "model", "research"},
-    "commands": BASICS | {"features", "model"},  # build.py, train.py: run by path
+    "commands": BASICS | {"features", "model"},  # build.py, train.py, score.py: run by path
 }
 
 
