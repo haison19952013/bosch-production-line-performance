@@ -5,9 +5,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pyarrow.parquet as pq
 
 from src.features.featurize import FeatureSpec, build_features
+from src.features.parts import iter_parts
 from src.my_dirs import PARQUET
 from src.splits import Fold, pool_positions
 
@@ -23,19 +23,11 @@ def random_fold(tl: pd.DataFrame, k: int, n: int = 4) -> Fold:
     return Fold(f"random {k + 1}", 0, 0, 0, pos[part != k], pos[part == k])
 
 
-def test_part_features(
-    spec: FeatureSpec, batch_size: int = 100_000
-) -> Iterator[tuple[np.ndarray, pd.DataFrame]]:
+def test_part_features(spec: FeatureSpec) -> Iterator[tuple[np.ndarray, pd.DataFrame]]:
     """Ids and the columns of S for the Kaggle test parts, one batch at a time."""
-    cats = pd.read_parquet(
-        PARQUET / "test_categorical.parquet", columns=["Id", *spec.category_levels]
-    ).set_index("Id")
-    numeric = pq.ParquetFile(PARQUET / "test_numeric.parquet")
-    for batch in numeric.iter_batches(batch_size=batch_size, columns=["Id", *spec.numeric_columns]):
-        df = batch.to_pandas()
-        ids = df.Id.to_numpy()
-        parts = pd.concat([df, cats.loc[ids].reset_index(drop=True)], axis=1)
-        yield ids, build_features(parts, spec)
+    files = [PARQUET / "test_numeric.parquet", PARQUET / "test_categorical.parquet"]
+    for parts in iter_parts(files, spec):
+        yield parts.Id.to_numpy(), build_features(parts, spec)
 
 
 test_part_features.__test__ = False  # not a pytest test

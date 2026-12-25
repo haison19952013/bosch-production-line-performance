@@ -1,0 +1,110 @@
+"""Read files of raw parts for scoring, and refuse files that S cannot score correctly.
+
+The columns of a part may be spread over several Parquet files that share ``Id``, like Bosch's
+numeric and categorical files. Every problem raises ``BadPartsError`` with a message that names the
+file and the columns.
+"""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from src.features.featurize import FeatureSpec
+
+
+class BadPartsError(ValueError):
+    """The input files cannot be scored."""
+
+
+def _some(names) -> str:
+    names = [str(n) for n in names]
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+def _is_text(t: pa.DataType) -> bool:
+    if pa.types.is_dictionary(t):
+        t = t.value_type
+    return pa.types.is_string(t) or pa.types.is_large_string(t) or pa.types.is_null(t)
+
+
+def _is_number(t: pa.DataType) -> bool:
+    return pa.types.is_floating(t) or pa.types.is_integer(t) or pa.types.is_null(t)
+
+
+def columns_per_file(paths: list[Path], spec: FeatureSpec) -> dict[Path, list[str]]:
+    """Which needed columns to read from which file; checks names and types, not values."""
+    found: dict[str, Path] = {}
+    for path in paths:
+        if not path.is_file():
+            raise BadPartsError(f"{path} does not exist")
+        try:
+            schema = pq.read_schema(path)
+        except pa.ArrowInvalid as e:
+            raise BadPartsError(f"{path} is not a Parquet file") from e
+        if "Id" not in schema.names or not pa.types.is_integer(schema.field("Id").type):
+            raise BadPartsError(f"{path} has no whole-number column Id")
+        names = set(schema.names)
+        needed = [c for c in spec.raw_columns() if c in names]
+        if twice := [c for c in needed if c in found]:
+            raise BadPartsError(f"columns in more than one file: {_some(twice)}")
+        text = set(spec.category_levels)
+        ok = {c: (_is_text if c in text else _is_number)(schema.field(c).type) for c in needed}
+        if wrong := [c for c in needed if not ok[c]]:
+            raise BadPartsError(f"{path} has columns of the wrong type: {_some(wrong)}")
+        found |= dict.fromkeys(needed, path)
+    if missing := [c for c in spec.raw_columns() if c not in found]:
+        raise BadPartsError(f"{len(missing)} columns are missing: {_some(missing)}")
+    return {p: [c for c in spec.raw_columns() if found[c] == p] for p in paths}
+
+
+def check_ids(paths: list[Path]) -> int:
+    """Number of parts; every file must hold the same parts, each once."""
+    first = None
+    for path in paths:
+        ids = pq.read_table(path, columns=["Id"]).column("Id")
+        if ids.null_count:
+            raise BadPartsError(f"{path} has {ids.null_count} rows without Id")
+        ids = np.sort(ids.to_numpy())
+        if len(ids) == 0:
+            raise BadPartsError(f"{path} has no parts")
+        repeated = np.unique(ids[1:][ids[1:] == ids[:-1]])
+        if len(repeated):
+            raise BadPartsError(f"{path} has the same Id more than once: {_some(repeated)}")
+        if first is not None and not np.array_equal(first, ids):
+            odd = np.setxor1d(first, ids)
+            raise BadPartsError(f"{path} and {paths[0]} hold different parts: Id {_some(odd)}")
+        first = ids
+    return len(first)
+
+
+def iter_parts(
+    paths: list[Path], spec: FeatureSpec, batch_size: int = 50_000
+) -> Iterator[pd.DataFrame]:
+    """Checked raw parts, ready for ``build_features``, in batches that fit in memory.
+
+    Rows come in the order of the file with the most needed columns. The needed columns of the
+    other files are held in memory, so they should be few (13 for the categorical file).
+    """
+    columns = columns_per_file(paths, spec)
+    check_ids(paths)
+    main = max(columns, key=lambda p: len(columns[p]))
+    others = [
+        pd.read_parquet(p, columns=["Id", *c]).set_index("Id")
+        for p, c in columns.items()
+        if p != main and c
+    ]
+    numeric = [c for c in columns[main] if c in set(spec.numeric_columns)]
+    for batch in pq.ParquetFile(main).iter_batches(batch_size, columns=["Id", *columns[main]]):
+        df = batch.to_pandas()
+        rows = [o.loc[df.Id].reset_index(drop=True) for o in others]
+        df = pd.concat([df, *rows], axis=1)
+        infinite = np.isinf(df[numeric].to_numpy(dtype="float32")).any(axis=0)
+        if infinite.any():
+            raise BadPartsError(
+                f"{main} has infinite values in {_some(np.array(numeric)[infinite])}"
+            )
+        yield df

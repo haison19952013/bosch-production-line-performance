@@ -9,6 +9,8 @@ import numpy as np
 from src.config import RECENT_PARTS
 from src.model.calibration import logit
 
+MIN_SHIFT_PARTS = 10_000  # the rule was tested on batches of about 14,200 parts
+
 
 def trailing_failure_rate(
     t_max: np.ndarray, y: np.ndarray, now: float, delay: float, window: int
@@ -51,6 +53,24 @@ def follow_recent_rate(
     """
     rate = trailing_failure_rate(t_max, y, now, delay, window)
     return match_mean(p, rate), rate
+
+
+def alerts(
+    p: np.ndarray, threshold: float, recent_rate: float | None = None
+) -> tuple[np.ndarray, np.ndarray, str]:
+    """The alert rule of S for one batch: probabilities to alert on, alerts, and the rule in words.
+
+    With ``recent_rate`` the batch is shifted so that its mean equals that rate. This needs a large
+    batch: the shift would give a single part the average probability, whatever its score.
+    """
+    rule = f"probability >= {threshold:.2%}"
+    if recent_rate is None:
+        return p, p >= threshold, f"{rule}, not shifted: no recent failure rate given"
+    if len(p) < MIN_SHIFT_PARTS:
+        why = f"{len(p):,} parts are fewer than {MIN_SHIFT_PARTS:,}"
+        return p, p >= threshold, f"{rule}, not shifted: {why}"
+    shifted = match_mean(p, recent_rate)
+    return shifted, shifted >= threshold, f"{rule}, shifted to a failure rate of {recent_rate:.3%}"
 
 
 def flag_top(p: np.ndarray, share: float) -> np.ndarray:
