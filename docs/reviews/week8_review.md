@@ -146,7 +146,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 
 ```
 uv sync
-uv run python -m src.build                                         # skips files that exist
+uv run python src/build.py                                         # skips files that exist
 uv run python scripts/experiments/sampling_methods.py              # needs the old scores, see section 7
 uv run python scripts/experiments/bayes_search.py                  # long; needs the old scores
 uv run python scripts/experiments/operating_point.py               # writes the scores the next ones need

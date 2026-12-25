@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 
 from src.calibration import theory_threshold
@@ -36,6 +37,7 @@ from src.features import (
     load_features,
     load_ids,
 )
+from src.featurize import FeatureSpec
 from src.fold_data import load_fold_data
 from src.fold_report import COST_FN, COST_FP
 from src.kaggle import pool_positions, random_fold, test_part_features, write_submission
@@ -78,8 +80,10 @@ def score_kaggle_parts() -> tuple[pd.Series, int]:
     x, y, _ = load_features(keep, cols, counts_with_flag(), fit_ids)
     x = pd.concat([x, load_category_codes(load_ids(keep, fit_ids), levels)], axis=1)
     model = fit(x, y)
+    names = pq.ParquetFile(PARQUET / "train_numeric.parquet").schema_arrow.names
+    spec = FeatureSpec([c for c in names if c not in ("Id", "Response")], cols, levels)
     parts = []
-    for ids, xt in test_part_features(cols, levels):
+    for ids, xt in test_part_features(spec):
         assert list(xt.columns) == list(x.columns)
         parts.append(pd.Series(model.predict(xt), index=ids))
     return pd.concat(parts), len(fit_ids)

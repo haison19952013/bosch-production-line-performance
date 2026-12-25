@@ -15,4 +15,4 @@
 
 Decisions and the progress log are in [../PROGRESS.md](../PROGRESS.md).
 
-Data and feature files in `data/parquet/` are rebuilt with `uv run python -m src.build` (`--list` shows the steps); each report in `results/` names the script that wrote it.
+Data and feature files in `data/parquet/` are rebuilt with `uv run python src/build.py` (`--list` shows the steps); each report in `results/` names the script that wrote it.
