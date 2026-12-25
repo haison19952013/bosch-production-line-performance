@@ -32,9 +32,9 @@ from sklearn.model_selection import GroupKFold
 
 from src import working_model as wm
 from src.calibration import theory_threshold
+from src.config import COST_FN, COST_FP
 from src.errors import copy_flags, dispersion
 from src.features import CATEGORICAL, counts_with_flag, load_timing
-from src.fold_report import COST_FN, COST_FP
 from src.metrics import recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table

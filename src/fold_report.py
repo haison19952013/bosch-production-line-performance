@@ -5,10 +5,10 @@ from sklearn.metrics import average_precision_score
 
 from src.bootstrap import paired_bootstrap
 from src.calibration import theory_threshold
+from src.config import COST_FN, COST_FP
 from src.importance import average_precision
 from src.metrics import cost_at, recall_at_rate
 
-COST_FP, COST_FN = 10, 500
 BOOT_CHUNKS, BOOT_PER_CHUNK = 8, 25
 
 

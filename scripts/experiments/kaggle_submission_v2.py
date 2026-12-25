@@ -32,6 +32,7 @@ from sklearn.metrics import average_precision_score, matthews_corrcoef
 from xgboost import XGBClassifier
 
 from src.calibration import odds_correction, theory_threshold
+from src.config import COST_FN, COST_FP
 from src.features import (
     SAMPLE_PASS_PCT,
     add_route_flag,
@@ -46,7 +47,6 @@ from src.features import (
     load_timing,
 )
 from src.fold_data import load_fold_data, score_seeds
-from src.fold_report import COST_FN, COST_FP
 from src.metrics import best_mcc_threshold, cost_at
 from src.my_dirs import DATA, PARQUET, RESULTS, raw_csv
 from src.reporting import md_table

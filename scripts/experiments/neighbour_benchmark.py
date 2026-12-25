@@ -30,7 +30,7 @@ from sklearn.metrics import average_precision_score, matthews_corrcoef
 
 from src.bootstrap import interval, paired_bootstrap
 from src.calibration import theory_threshold
-from src.evaluation import COST_FN, COST_FP
+from src.config import COST_FN, COST_FP
 from src.features import (
     SAMPLE_PASS_PCT,
     category_value_counts,

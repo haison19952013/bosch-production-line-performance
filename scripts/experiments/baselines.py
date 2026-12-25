@@ -19,7 +19,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
-from src.evaluation import COST_FN, COST_FP
+from src.config import COST_FN, COST_FP
 from src.metrics import (
     best_cost_threshold,
     best_mcc_threshold,

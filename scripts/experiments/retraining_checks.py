@@ -24,8 +24,8 @@ from sklearn.metrics import average_precision_score
 
 from src import working_model as wm
 from src.calibration import theory_threshold
+from src.config import COST_FN, COST_FP
 from src.errors import copy_flags
-from src.fold_report import COST_FN, COST_FP
 from src.metrics import cost_at, recall_at_rate
 from src.my_dirs import PARQUET, RESULTS
 from src.reporting import md_table

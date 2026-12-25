@@ -40,8 +40,9 @@ from sklearn.metrics import average_precision_score
 
 from src import working_model as wm
 from src.calibration import theory_threshold
+from src.config import COST_FN, COST_FP
 from src.features import keep_part_sql, load_ids
-from src.fold_report import COST_FN, COST_FP, boot_ap, summary
+from src.fold_report import boot_ap, summary
 from src.metrics import cost_at
 from src.my_dirs import PARQUET, RESULTS
 from src.operating_point import follow_recent_rate, time_batches

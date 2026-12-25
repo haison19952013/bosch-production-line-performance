@@ -6,9 +6,8 @@ Thresholds are chosen on valid only and applied unchanged to test.
 import pandas as pd
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 
+from src.config import COST_FN, COST_FP
 from src.metrics import best_cost_threshold, best_mcc_threshold, cost_at, recall_at_rate
-
-COST_FP, COST_FN = 10, 500  # Scania APS costs; an assumption, Bosch publishes none
 
 
 def holdout_table(scores: dict[str, pd.Series], ho: pd.DataFrame) -> pd.DataFrame:

@@ -43,7 +43,7 @@ from src.calibration import (  # noqa: E402
     reliability_table,
     theory_threshold,
 )
-from src.evaluation import COST_FN, COST_FP  # noqa: E402
+from src.config import COST_FN, COST_FP  # noqa: E402
 from src.features import (  # noqa: E402
     SAMPLE_PASS_PCT,
     counts_with_flag,

@@ -1,13 +1,12 @@
 """The working model S: its settings, how it is fitted, and its scores on the rolling folds.
 
-The settings are in ``configs/model_s.toml``. They date from week 8.1 and were found by
+The settings are in ``config.json`` (see ``src.config``). They date from week 8.1 and were found by
 ``scripts/experiments/bayes_search.py`` (see docs/results/bayes_search.md): every failure, about 33
 random passes per failure drawn again for each seed, no failure weight, and 277 slow trees of
 depth 4. The columns are those of week 7.1. The settings before that are
 ``src.fold_data.WEEK7_PARAMS``. ``src/train.py`` saves a trained S as a folder.
 """
 
-import tomllib
 from dataclasses import dataclass
 
 import numpy as np
@@ -15,6 +14,7 @@ import pandas as pd
 from xgboost import XGBClassifier
 
 from src.calibration import odds_correction
+from src.config import CONFIG
 from src.features import (
     category_value_counts,
     counts_with_flag,
@@ -28,11 +28,9 @@ from src.features import (
 )
 from src.featurize import FeatureSpec
 from src.fold_data import FoldData, load_fold_data
-from src.my_dirs import CONFIGS
 from src.sampling import undersample
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
-CONFIG = tomllib.loads((CONFIGS / "model_s.toml").read_text(encoding="utf-8"))
 POOL_PCT = CONFIG["training"]["pool_pct"]
 FAILURES_PER_PASS = CONFIG["training"]["failures_per_pass"]
 SEEDS = tuple(CONFIG["training"]["seeds"])

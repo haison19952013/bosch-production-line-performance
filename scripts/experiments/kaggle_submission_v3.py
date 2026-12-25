@@ -26,12 +26,12 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 
 from src.calibration import theory_threshold
+from src.config import COST_FN, COST_FP
 from src.features import (
     counts_with_flag,
     kept_columns,
 )
 from src.fold_data import load_fold_data
-from src.fold_report import COST_FN, COST_FP
 from src.kaggle import random_fold, test_part_features, write_submission
 from src.metrics import best_mcc_threshold, cost_at
 from src.my_dirs import DATA, PARQUET, RESULTS, raw_csv

@@ -26,7 +26,7 @@ from sklearn.metrics import average_precision_score, matthews_corrcoef
 from sklearn.model_selection import KFold, StratifiedKFold
 
 from src.calibration import theory_threshold
-from src.evaluation import COST_FN, COST_FP
+from src.config import COST_FN, COST_FP
 from src.features import (
     category_value_counts,
     counts_with_flag,

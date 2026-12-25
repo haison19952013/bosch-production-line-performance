@@ -3,10 +3,7 @@ import pandas as pd
 import pytest
 
 from src import train
-from src.fold_report import COST_FN, COST_FP
-from src.operating_point import WINDOW
 from src.splits import TestSplitUsedError
-from src.working_model import CONFIG
 
 
 @pytest.fixture
@@ -38,9 +35,3 @@ def test_uncommitted_changes_stop_the_run(monkeypatch):
     with pytest.raises(SystemExit, match="uncommitted"):
         train.code_version(allow_dirty=False)
     assert train.code_version(allow_dirty=True) == {"commit": "abc", "dirty": True}
-
-
-def test_config_agrees_with_the_constants_of_the_experiments():
-    alert = CONFIG["alert"]
-    assert (alert["cost_false_alarm"], alert["cost_miss"]) == (COST_FP, COST_FN)
-    assert alert["recent_parts"] == WINDOW

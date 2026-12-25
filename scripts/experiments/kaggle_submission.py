@@ -31,7 +31,7 @@ import pandas as pd
 from sklearn.metrics import matthews_corrcoef
 
 from src.calibration import theory_threshold
-from src.evaluation import COST_FN, COST_FP
+from src.config import COST_FN, COST_FP
 from src.features import (
     SAMPLE_PASS_PCT,
     add_route_flag,

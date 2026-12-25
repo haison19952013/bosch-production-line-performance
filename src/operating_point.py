@@ -7,8 +7,7 @@ timestamp is ``delay`` in the past, the same rule as the purge in ``src.splits.r
 import numpy as np
 
 from src.calibration import logit
-
-WINDOW = 100_000  # finished parts to look back on for the recent failure rate
+from src.config import RECENT_PARTS
 
 
 def trailing_failure_rate(
@@ -38,7 +37,12 @@ def match_mean(p: np.ndarray, rate: float) -> np.ndarray:
 
 
 def follow_recent_rate(
-    p: np.ndarray, now: float, t_max: np.ndarray, y: np.ndarray, delay: float, window: int = WINDOW
+    p: np.ndarray,
+    now: float,
+    t_max: np.ndarray,
+    y: np.ndarray,
+    delay: float,
+    window: int = RECENT_PARTS,
 ) -> tuple[np.ndarray, float]:
     """Scores ``p`` of one batch shifted to the failure rate known at ``now``, and that rate.
 

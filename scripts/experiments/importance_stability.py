@@ -44,8 +44,8 @@ import xgboost as xgb
 
 from src import working_model as wm
 from src.calibration import theory_threshold
+from src.config import COST_FN, COST_FP
 from src.features import CATEGORICAL, counts_with_flag
-from src.fold_report import COST_FN, COST_FP
 from src.importance import (
     FLAG_GROUP,
     TOTAL_GROUP,
