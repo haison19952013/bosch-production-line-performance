@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.kaggle import pool_positions, random_fold, write_submission
+from src.kaggle import random_fold, write_submission
+from src.splits import pool_positions
 
 
 @pytest.fixture

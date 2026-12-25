@@ -58,6 +58,14 @@ def load_timeline() -> pd.DataFrame:
     return split.merge(t, on="Id", how="left").sort_values("Id").reset_index(drop=True)
 
 
+def pool_positions(tl: pd.DataFrame) -> np.ndarray:
+    """Row positions of the train and valid parts that have a timestamp."""
+    in_pool = tl.split.isin(["train", "valid"]) & tl.t_min.notna()
+    pos = np.flatnonzero(in_pool.to_numpy())
+    assert_no_test(tl.split.to_numpy()[pos])
+    return pos
+
+
 def rolling_folds(
     parts: pd.DataFrame,
     origins: tuple[float, ...] = FOLD_ORIGINS,

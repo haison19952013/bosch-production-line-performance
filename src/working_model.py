@@ -1,11 +1,13 @@
 """The working model S: its settings, how it is fitted, and its scores on the rolling folds.
 
-Settings since week 8.1, found by ``scripts/experiments/bayes_search.py`` (see
-docs/results/bayes_search.md): every failure, about 33 random passes per failure drawn again for
-each seed, no failure weight, and 277 slow trees of depth 4. The columns are those of week 7.1. The
-settings before that are ``src.fold_data.WEEK7_PARAMS``.
+The settings are in ``configs/model_s.toml``. They date from week 8.1 and were found by
+``scripts/experiments/bayes_search.py`` (see docs/results/bayes_search.md): every failure, about 33
+random passes per failure drawn again for each seed, no failure weight, and 277 slow trees of
+depth 4. The columns are those of week 7.1. The settings before that are
+``src.fold_data.WEEK7_PARAMS``. ``src/train.py`` saves a trained S as a folder.
 """
 
+import tomllib
 from dataclasses import dataclass
 
 import numpy as np
@@ -13,25 +15,28 @@ import pandas as pd
 from xgboost import XGBClassifier
 
 from src.calibration import odds_correction
-from src.features import category_value_counts, counts_with_flag, fit_category_codes, kept_columns
+from src.features import (
+    category_value_counts,
+    counts_with_flag,
+    fit_category_codes,
+    keep_part_sql,
+    kept_columns,
+    load_category_codes,
+    load_features,
+    load_ids,
+    raw_numeric_columns,
+)
+from src.featurize import FeatureSpec
 from src.fold_data import FoldData, load_fold_data
+from src.my_dirs import CONFIGS
 from src.sampling import undersample
 from src.splits import assert_no_test, load_timeline, rolling_folds
 
-POOL_PCT = 30  # percent of the passes (hash of Id) that the sampler draws from, to limit memory
-FAILURES_PER_PASS = 0.03  # after under-sampling
-SEEDS = (0, 1, 2)
-# ``n_jobs`` is fixed because the row sampling of XGBoost depends on the thread count
-PARAMS = {
-    "n_estimators": 277,
-    "learning_rate": 0.01,
-    "max_depth": 4,
-    "min_child_weight": 1.84,
-    "subsample": 0.5,
-    "colsample_bytree": 0.716,
-    "reg_lambda": 0.1,
-    "n_jobs": 5,
-}
+CONFIG = tomllib.loads((CONFIGS / "model_s.toml").read_text(encoding="utf-8"))
+POOL_PCT = CONFIG["training"]["pool_pct"]
+FAILURES_PER_PASS = CONFIG["training"]["failures_per_pass"]
+SEEDS = tuple(CONFIG["training"]["seeds"])
+PARAMS = CONFIG["xgboost"]
 # Folds fitted at the same time. With 5 threads and up to 4 GB each, this keeps training under half
 # of the CPU (20 threads) and memory (32 GB) of this machine.
 WORKERS = 2
@@ -52,20 +57,46 @@ class WorkingModel:
         return odds_correction(raw, self.pass_share, 1.0)
 
 
-def fit(x: pd.DataFrame, y: np.ndarray, seeds: tuple[int, ...] = SEEDS) -> WorkingModel:
-    """Fit S on every failure and a ``POOL_PCT`` % share of the passes in ``x``.
+def fit(
+    x: pd.DataFrame, y: np.ndarray, seeds: tuple[int, ...] | None = None, config: dict = CONFIG
+) -> WorkingModel:
+    """Fit S on every failure and a ``pool_pct`` % share of the passes in ``x``.
 
-    Each seed draws its own passes from them. If there are fewer than wanted, all are used.
+    Each seed (default: those of ``config``) draws its own passes from them. If there are fewer
+    than wanted, all are used.
     """
+    training = config["training"]
     in_pool = int((y == 0).sum())
-    kept = min(int(y.sum() / FAILURES_PER_PASS), in_pool)
+    kept = min(int(y.sum() / training["failures_per_pass"]), in_pool)
     models = [
-        XGBClassifier(random_state=s, enable_categorical=True, **PARAMS).fit(
+        XGBClassifier(random_state=s, enable_categorical=True, **config["xgboost"]).fit(
             *undersample(x, y, kept, s)
         )
-        for s in seeds
+        for s in (training["seeds"] if seeds is None else seeds)
     ]
-    return WorkingModel(models, kept / in_pool * POOL_PCT / 100)
+    return WorkingModel(models, kept / in_pool * training["pool_pct"] / 100)
+
+
+def category_candidates(tl: pd.DataFrame) -> list[str]:
+    """Categorical columns of S, chosen on the training parts of the first rolling fold."""
+    first = tl.Id.to_numpy()[rolling_folds(tl)[0].train]
+    return list(fit_category_codes(category_value_counts(first)))
+
+
+def load_training(
+    ids: np.ndarray, candidates: list[str], pool_pct: int = POOL_PCT
+) -> tuple[pd.DataFrame, np.ndarray, FeatureSpec]:
+    """What ``fit`` needs for the parts in ``ids``, and the spec to build the same columns later.
+
+    Rows are every failure and ``pool_pct`` % of the passes; the levels of the ``candidates`` are
+    fitted on all of ``ids``. Read from the saved tables, which hold what ``build_features`` gives.
+    """
+    levels = fit_category_codes(category_value_counts(ids, columns=candidates))
+    spec = FeatureSpec(raw_numeric_columns(), kept_columns(), levels)
+    keep = keep_part_sql(pool_pct, "n")
+    x, y, _ = load_features(keep, spec.kept_columns, counts_with_flag(), ids)
+    x = pd.concat([x, load_category_codes(load_ids(keep, ids), levels)], axis=1)
+    return x, y, spec
 
 
 def load_fold(k: int) -> FoldData:
@@ -75,9 +106,13 @@ def load_fold(k: int) -> FoldData:
     ids, labels = tl.Id.to_numpy(), tl.split.to_numpy()
     assert_no_test(labels[folds[k].train])
     assert_no_test(labels[folds[k].evaluate])
-    candidates = list(fit_category_codes(category_value_counts(ids[folds[0].train])))
     return load_fold_data(
-        folds[k], ids, kept_columns(), counts_with_flag(), candidates, pass_pct=POOL_PCT
+        folds[k],
+        ids,
+        kept_columns(),
+        counts_with_flag(),
+        category_candidates(tl),
+        pass_pct=POOL_PCT,
     )
 
 

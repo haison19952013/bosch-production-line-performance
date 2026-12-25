@@ -9,15 +9,7 @@ import pyarrow.parquet as pq
 
 from src.featurize import FeatureSpec, build_features
 from src.my_dirs import PARQUET
-from src.splits import Fold, assert_no_test
-
-
-def pool_positions(tl: pd.DataFrame) -> np.ndarray:
-    """Row positions of the train and valid parts that have a timestamp."""
-    in_pool = tl.split.isin(["train", "valid"]) & tl.t_min.notna()
-    pos = np.flatnonzero(in_pool.to_numpy())
-    assert_no_test(tl.split.to_numpy()[pos])
-    return pos
+from src.splits import Fold, pool_positions
 
 
 def random_fold(tl: pd.DataFrame, k: int, n: int = 4) -> Fold:

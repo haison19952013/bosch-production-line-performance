@@ -62,6 +62,12 @@ def kept_columns() -> list[str]:
     return sel.loc[sel.keep, "column"].tolist()
 
 
+def raw_numeric_columns() -> list[str]:
+    """Every numeric measurement column, in the order of the raw file."""
+    names = pq.read_schema(PARQUET / "train_numeric.parquet").names
+    return [c for c in names if c not in ("Id", "Response")]
+
+
 def counts_with_flag() -> pd.DataFrame:
     """Route counts per station, indexed by Id, plus ``route_flag`` (visits S32, skips S33)."""
     return add_route_flag(pd.read_parquet(PARQUET / "station_counts.parquet").set_index("Id"))
