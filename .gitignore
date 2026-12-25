@@ -5,6 +5,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 mlruns/
+models/
+*.ubj
 data/
 !/scripts/data/
 !/docs/data/

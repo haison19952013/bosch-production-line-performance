@@ -23,37 +23,31 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
-import pyarrow.parquet as pq
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 
 from src.calibration import theory_threshold
 from src.features import (
-    category_value_counts,
     counts_with_flag,
-    fit_category_codes,
-    keep_part_sql,
     kept_columns,
-    load_category_codes,
-    load_features,
-    load_ids,
 )
-from src.featurize import FeatureSpec
 from src.fold_data import load_fold_data
 from src.fold_report import COST_FN, COST_FP
-from src.kaggle import pool_positions, random_fold, test_part_features, write_submission
+from src.kaggle import random_fold, test_part_features, write_submission
 from src.metrics import best_mcc_threshold, cost_at
 from src.my_dirs import DATA, PARQUET, RESULTS, raw_csv
 from src.reporting import md_table
-from src.splits import load_timeline, rolling_folds
-from src.working_model import POOL_PCT, SCORES, WORKERS, fit, matrices
+from src.splits import load_timeline, pool_positions
+from src.working_model import (
+    POOL_PCT,
+    SCORES,
+    WORKERS,
+    category_candidates,
+    fit,
+    load_training,
+    matrices,
+)
 
 OUT = DATA / "submissions"
-
-
-def category_candidates(tl: pd.DataFrame) -> list[str]:
-    """Categorical columns of S, chosen on the first training block as in the folds."""
-    first = tl.Id.to_numpy()[rolling_folds(tl)[0].train]
-    return list(fit_category_codes(category_value_counts(first)))
 
 
 def random_fold_scores(k: int) -> tuple[np.ndarray, np.ndarray]:
@@ -74,14 +68,9 @@ def random_fold_scores(k: int) -> tuple[np.ndarray, np.ndarray]:
 def score_kaggle_parts() -> tuple[pd.Series, int]:
     """Probability of S per Kaggle test part, and the number of parts available to fit on."""
     tl = load_timeline()
-    fit_ids, cols = tl.Id.to_numpy()[pool_positions(tl)], kept_columns()
-    levels = fit_category_codes(category_value_counts(fit_ids, columns=category_candidates(tl)))
-    keep = keep_part_sql(POOL_PCT, "n")
-    x, y, _ = load_features(keep, cols, counts_with_flag(), fit_ids)
-    x = pd.concat([x, load_category_codes(load_ids(keep, fit_ids), levels)], axis=1)
+    fit_ids = tl.Id.to_numpy()[pool_positions(tl)]
+    x, y, spec = load_training(fit_ids, category_candidates(tl))
     model = fit(x, y)
-    names = pq.ParquetFile(PARQUET / "train_numeric.parquet").schema_arrow.names
-    spec = FeatureSpec([c for c in names if c not in ("Id", "Response")], cols, levels)
     parts = []
     for ids, xt in test_part_features(spec):
         assert list(xt.columns) == list(x.columns)

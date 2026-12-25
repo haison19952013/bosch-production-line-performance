@@ -1,0 +1,37 @@
+{
+ "train_numeric.parquet": {
+  "bytes": 219431393,
+  "rows": 1183747,
+  "sha256": "1953793513518c066837270e82e44910e86beefc3ebc21ce0c72872324972f89"
+ },
+ "train_categorical.parquet": {
+  "bytes": 32636137,
+  "rows": 1183747,
+  "sha256": "7d7d0a3939827450043e82382979596c8f4619c7e6fa6315297dbf60c0d427ca"
+ },
+ "train_date_summary.parquet": {
+  "bytes": 11986150,
+  "rows": 1183747,
+  "sha256": "b4ebff8182e63299a1452308fc31f41be762121c9170315cd32c80a97adb2134"
+ },
+ "split.parquet": {
+  "bytes": 8404596,
+  "rows": 1183747,
+  "sha256": "49f4fca468bc6ce598aec2694dad54d10888cd6c8aa3e4739eb23f35d7e9921a"
+ },
+ "station_counts.parquet": {
+  "bytes": 14523889,
+  "rows": 1183747,
+  "sha256": "35355bc87718a1746178dd1e643353533f1ce524d1d845e1ff0d830eaea42dab"
+ },
+ "test_numeric.parquet": {
+  "bytes": 219543269,
+  "rows": 1183748,
+  "sha256": "ef50a02b47cae5a116bd7ad0b570c1074bb6ec37ebd70b02afbb25c5ed3d0dab"
+ },
+ "test_categorical.parquet": {
+  "bytes": 32702017,
+  "rows": 1183748,
+  "sha256": "981d16fed93adfa72d55451afcdb13daed234371b9e007c0a2602e9df6c4209e"
+ }
+}
