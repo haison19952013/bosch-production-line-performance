@@ -104,7 +104,7 @@ Subtask 7.1 retested it with the final training settings: no gain (-0.0005), so 
 
 ```
 uv sync
-uv run python -m src.build                                   # skips files that exist
+uv run python src/build.py                                   # skips files that exist
 uv run python scripts/experiments/fold_baseline.py
 uv run python scripts/experiments/categorical_folds.py
 uv run python scripts/experiments/neighbour_benchmark.py

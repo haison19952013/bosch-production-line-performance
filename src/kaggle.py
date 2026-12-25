@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.features import add_route_flag, load_category_codes
+from src.featurize import FeatureSpec, build_features
 from src.my_dirs import PARQUET
 from src.splits import Fold, assert_no_test
 
@@ -32,20 +32,18 @@ def random_fold(tl: pd.DataFrame, k: int, n: int = 4) -> Fold:
 
 
 def test_part_features(
-    cols: list[str], levels: dict[str, list], batch_size: int = 200_000
+    spec: FeatureSpec, batch_size: int = 100_000
 ) -> Iterator[tuple[np.ndarray, pd.DataFrame]]:
     """Ids and the columns of S for the Kaggle test parts, one batch at a time."""
-    counts = add_route_flag(
-        pd.read_parquet(PARQUET / "test_station_counts.parquet").set_index("Id")
-    )
+    cats = pd.read_parquet(
+        PARQUET / "test_categorical.parquet", columns=["Id", *spec.category_levels]
+    ).set_index("Id")
     numeric = pq.ParquetFile(PARQUET / "test_numeric.parquet")
-    for batch in numeric.iter_batches(batch_size=batch_size, columns=["Id", *cols]):
-        df = batch.to_pandas().sort_values("Id")  # load_category_codes returns Id order
+    for batch in numeric.iter_batches(batch_size=batch_size, columns=["Id", *spec.numeric_columns]):
+        df = batch.to_pandas()
         ids = df.Id.to_numpy()
-        x = counts.loc[ids].reset_index(drop=True)
-        x = x.join(df[cols].astype("float32").reset_index(drop=True))
-        cat = load_category_codes(ids, levels, path=PARQUET / "test_categorical.parquet")
-        yield ids, pd.concat([x, cat], axis=1)
+        parts = pd.concat([df, cats.loc[ids].reset_index(drop=True)], axis=1)
+        yield ids, build_features(parts, spec)
 
 
 test_part_features.__test__ = False  # not a pytest test

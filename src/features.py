@@ -226,17 +226,23 @@ def fit_category_codes(counts: dict[str, pd.Series], min_count: int = 100) -> di
     return levels
 
 
+def encode_categories(parts: pd.DataFrame, levels: dict[str, list]) -> pd.DataFrame:
+    """Column ``cat_<name>`` per column of ``levels``, rows in the order of ``parts``, index from 0.
+
+    The categories are exactly the given levels; any other value becomes missing.
+    """
+    out = pd.DataFrame(index=range(len(parts)))
+    for c, known in levels.items():
+        v = parts[c].where(parts[c].isin(known))
+        out[f"cat_{c}"] = pd.Categorical(v.to_numpy(), categories=known)
+    return out
+
+
 def load_category_codes(ids: np.ndarray, levels: dict[str, list], path=CATEGORICAL) -> pd.DataFrame:
     """Categorical features for the parts in ``ids``, ordered by ``Id`` (as ``load_features``).
 
     Each column ``cat_<name>`` has a fixed set of categories from ``fit_category_codes``; a value
     outside it (rare in training, or never seen) becomes missing.
     """
-    cols = list(levels)
-    t = pq.read_table(path, columns=["Id", *cols]).to_pandas().set_index("Id")
-    t = t.loc[np.sort(np.asarray(ids))]
-    out = pd.DataFrame(index=range(len(t)))
-    for c in cols:
-        v = t[c].where(t[c].isin(levels[c]))  # values outside the fitted levels become missing
-        out[f"cat_{c}"] = pd.Categorical(v.to_numpy(), categories=levels[c])
-    return out
+    t = pq.read_table(path, columns=["Id", *levels]).to_pandas().set_index("Id")
+    return encode_categories(t.loc[np.sort(np.asarray(ids))], levels)

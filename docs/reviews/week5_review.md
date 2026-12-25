@@ -6,7 +6,7 @@ Use this to check week 5 yourself: what exists, what the numbers are, what you s
 
 The plan says: one command rebuilds the feature table, and the ablation table shows which feature families help.
 
-- **One command rebuilds the feature table:** done. `uv run python -m src.build` rebuilds every Parquet file in dependency order, now including `path_features` (`--list` shows the 8 steps). The model-ready table itself is assembled in memory by [src/features.py](../../src/features.py) and [feature_ablation.py](../../scripts/experiments/feature_ablation.py), not stored.
+- **One command rebuilds the feature table:** done. `uv run python src/build.py` rebuilds every Parquet file in dependency order, now including `path_features` (`--list` shows the 8 steps). The model-ready table itself is assembled in memory by [src/features.py](../../src/features.py) and [feature_ablation.py](../../scripts/experiments/feature_ablation.py), not stored.
 - **Ablation table shows which families help:** done, with an honest answer: none beyond the route. Table: [feature_ablation.md](../results/feature_ablation.md).
 
 ## 2. Deliverables
@@ -98,7 +98,7 @@ Decision per family:
 
 ```
 uv sync
-uv run python -m src.build --only path_features
+uv run python src/build.py --only path_features
 uv run python scripts/experiments/feature_ablation.py   # a few minutes
 uv run pytest
 ```

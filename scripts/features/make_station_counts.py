@@ -12,37 +12,23 @@ Usage: uv run python scripts/features/make_station_counts.py [test]
 
 import sys
 
-import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from src.features import STATION
+from src.featurize import count_stations
 from src.my_dirs import PARQUET
 
 
-def count_stations(src, out_path, expected_columns=None) -> pd.DataFrame:
+def write_counts(src, out_path, expected_columns=None) -> pd.DataFrame:
     pf = pq.ParquetFile(src)
     feats = [c for c in pf.schema_arrow.names if c not in ("Id", "Response")]
-    stations = sorted(
-        {STATION.match(c).groups() for c in feats}, key=lambda t: (int(t[0]), int(t[1]))
-    )
-    index = {s: i for i, s in enumerate(stations)}
-    # 0/1 matrix mapping each feature column to its station
-    m = np.zeros((len(feats), len(stations)), dtype="float32")
-    for j, c in enumerate(feats):
-        m[j, index[STATION.match(c).groups()]] = 1.0
-
-    ids, counts = [], []
+    parts = []
     for b in pf.iter_batches(batch_size=20_000):
         df = b.to_pandas()
-        ids.append(df["Id"].to_numpy())
-        present = (~np.isnan(df[feats].to_numpy(dtype="float32"))).astype("float32")
-        counts.append(present @ m)
-    out = pd.DataFrame(
-        np.vstack(counts).astype("int16"), columns=[f"cnt_L{li}_S{st}" for li, st in stations]
-    )
-    out.insert(0, "Id", np.concatenate(ids))
-    out["cnt_total"] = out.drop(columns="Id").sum(axis=1).astype("int16")
+        counts = count_stations(df, feats)
+        counts.insert(0, "Id", df["Id"].to_numpy())
+        parts.append(counts)
+    out = pd.concat(parts, ignore_index=True)
     if expected_columns is not None and list(out.columns) != list(expected_columns):
         raise SystemExit("the test file has different station columns from the train file")
     out.to_parquet(out_path, index=False)
@@ -52,12 +38,12 @@ def count_stations(src, out_path, expected_columns=None) -> pd.DataFrame:
 def main() -> None:
     if sys.argv[1:] == ["test"]:
         train_cols = pq.ParquetFile(PARQUET / "station_counts.parquet").schema_arrow.names
-        out = count_stations(
+        out = write_counts(
             PARQUET / "test_numeric.parquet", PARQUET / "test_station_counts.parquet", train_cols
         )
         print(f"wrote test_station_counts.parquet: {len(out):,} parts")
     else:
-        out = count_stations(PARQUET / "train_numeric.parquet", PARQUET / "station_counts.parquet")
+        out = write_counts(PARQUET / "train_numeric.parquet", PARQUET / "station_counts.parquet")
         print(f"wrote station_counts.parquet: {len(out):,} parts, {out.shape[1] - 2} stations")
         print(f"mean total count {out.cnt_total.mean():.1f} (profile said 183.1)")
 

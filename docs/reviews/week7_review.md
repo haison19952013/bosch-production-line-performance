@@ -118,7 +118,7 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 
 ```
 uv sync
-uv run python -m src.build                                         # skips files that exist
+uv run python src/build.py                                         # skips files that exist
 uv run python scripts/experiments/training_regime.py               # about 11 minutes
 uv run python scripts/experiments/raw_columns_retest.py
 uv run python scripts/experiments/timing_retest.py

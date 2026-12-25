@@ -1,11 +1,11 @@
 """Rebuild the data and feature Parquet files in dependency order.
 
 Usage:
-    uv run python -m src.build                    # every step except CSV conversion
-    uv run python -m src.build --list             # print the steps and their status, run nothing
-    uv run python -m src.build --only split,sample
-    uv run python -m src.build --force            # rerun steps whose outputs already exist
-    uv run python -m src.build --from-csv         # also convert the raw CSVs first (slow)
+    uv run python src/build.py                    # every step except CSV conversion
+    uv run python src/build.py --list             # print the steps and their status, run nothing
+    uv run python src/build.py --only split,sample
+    uv run python src/build.py --force            # rerun steps whose outputs already exist
+    uv run python src/build.py --from-csv         # also convert the raw CSVs first (slow)
 
 Each step runs its script in ``scripts/`` as a subprocess, so every script still runs alone.
 A step is skipped when all its outputs exist, unless ``--force``. Rerunning one step does not
@@ -201,7 +201,7 @@ def _rel(p: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m src.build", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python src/build.py", description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true", help="print the steps in order, run nothing")
     ap.add_argument("--only", help="comma-separated step names, e.g. split,sample")
     ap.add_argument("--force", action="store_true", help="rerun steps whose outputs exist")
