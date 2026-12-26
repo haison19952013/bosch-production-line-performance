@@ -23,7 +23,7 @@ Kumo's probabilities are averaged over the draws and then corrected once for the
 the context, as S does over its seeds. Test split never read. Writes
 docs/results/foundation_model.md and data/parquet/kumo/fold_scores.parquet.
 
-Usage: uv run python scripts/experiments/kumo_report.py --size large --draws 8   (about 1 minute)
+Usage: uv run python scripts/experiments/kumo_report.py --size large --draws 8   (about 3 minutes)
 """
 
 import argparse
@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import COST_FN, COST_FP
-from src.metrics import recall_at_rate
+from src.metrics import average_precision, recall_at_rate
 from src.model.calibration import odds_correction, theory_threshold
 from src.my_dirs import PARQUET, RESULTS
 from src.research.bootstrap import boot_ap, interval, time_block_interval
@@ -123,6 +123,15 @@ def main() -> None:
     not_worse = sum(a >= b for a, b in zip(kumo, s, strict=True))
     go = low > 0 and not_worse >= 3 and recall3["Kumo-100"] >= recall3["S"]
     robust = (t_low > 0) == (low > 0)
+    recall_change = recall3["Kumo-100"] - recall3["S"]
+    conditions = [
+        {"condition": c, "found": f, "met": "yes" if ok else "**no**"}
+        for c, f, ok in (
+            ("95% interval of the PR-AUC difference is above 0", f"starts at {low:+.4f}", low > 0),
+            ("not worse in at least 3 of 4 blocks", f"{not_worse} of 4", not_worse >= 3),
+            ("recall at 3% alerts does not fall", f"{recall_change:+.4f}", recall_change >= 0),
+        )
+    ]
 
     calibration = []
     for n in ("S", "Kumo-100"):
@@ -141,8 +150,7 @@ def main() -> None:
                     "their mean prediction (before the shift)": f"{scores[n][flag].mean():.1%}",
                 }
             )
-    each = [f"{fold_metrics(df[['Id', 'fold', 'Response']].assign(p=p))['pr_auc']:.4f}"
-            for p in single]  # fmt: skip
+    each = [f"{average_precision(y, p):.4f}" for p in single]
     seconds = costs.fit_seconds + costs.seconds_per_1000 * costs.parts / 1000
     text = [
         "# NVIDIA Kumo Tabular against the working model S (week 7.4)",
@@ -159,8 +167,13 @@ def main() -> None:
         md_table(pd.DataFrame([gap("Kumo-100", "S"), gap("Kumo-100", "XGB-100"),
                                gap("XGB-100", "S"), gap("Kumo-100", "XGB-100, draw 0")])),
         "",
-        f"**By the rule: {'GO' if go else 'NO-GO'}.** The interval that resamples periods "
-        f"{'agrees' if robust else 'disagrees, so the result is not robust'}.",
+        f"**By the rule: {'GO' if go else 'NO-GO'}.** Kumo-100 against S:",
+        "",
+        md_table(pd.DataFrame(conditions)),
+        "",
+        "If whole periods are resampled instead of single parts, the interval of the difference is "
+        f"{'above' if t_low > 0 else 'not above'} 0"
+        f"{'.' if robust else ', so that first condition is not robust.'}",
         "",
         "The columns were ranked by XGBoost, which favours XGBoost.",
         "",
