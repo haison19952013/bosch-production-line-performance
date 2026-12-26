@@ -9,7 +9,7 @@ Usage (Git Bash):
     export BOSCH_DATA=<new folder>    # every command below now uses that folder
     uv run python src/build.py --only split,station_counts
     uv run python src/manifest.py --write
-    uv run python src/train.py --out <new folder>/models
+    uv run python src/train.py    # saves in <new folder>/models
 """
 
 import argparse

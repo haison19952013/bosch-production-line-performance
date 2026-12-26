@@ -1,11 +1,11 @@
 """Check a batch of new parts, and check the model once results are known.
 
 Usage:
-    uv run python src/monitor.py --model models/model_s/<version> \\
-        --parts new_numeric.parquet new_categorical.parquet \\
+    uv run python src/monitor.py --parts new_numeric.parquet new_categorical.parquet \\
         --scores data/scores/*.parquet --results results.parquet \\
         --out data/monitoring/2026-12-27.json
 
+The model is the one in use (src/registry.py); ``--model <folder>`` chooses another.
 ``--parts`` compares the batch with the training parts and needs no results. ``--scores`` (files
 written by src/score.py) with ``--results`` compares probabilities with what really happened.
 Either part can be used alone.
@@ -39,6 +39,8 @@ from src.model.monitoring import (
     unusual_stations,
 )
 from src.model.operating_point import recent_failure_rate
+from src.model.registry import RegistryError, model_folder
+from src.my_dirs import MODELS
 
 
 def look_at_parts(paths: list[Path], bundle: Bundle) -> dict:
@@ -94,7 +96,7 @@ def as_text(report: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python src/monitor.py", description=__doc__.splitlines()[0])
-    ap.add_argument("--model", type=Path, required=True, help="folder written by src/train.py")
+    ap.add_argument("--model", type=Path, help="saved model (default: the one in use)")
     ap.add_argument("--parts", type=Path, nargs="+", help="Parquet files of the new parts")
     ap.add_argument("--scores", type=Path, nargs="+", help="files written by src/score.py")
     ap.add_argument("--results", type=Path, help="Parquet file with Id, Response and t_max")
@@ -104,11 +106,13 @@ def main() -> None:
         sys.exit("error: give --parts, or --results with --scores")
     if bool(args.results) != bool(args.scores):
         sys.exit("error: --results and --scores belong together")
-    if not (args.model / "metadata.json").is_file():
-        sys.exit(f"error: {args.model} is not a saved model")
-    bundle = load_bundle(args.model)
+    try:
+        folder = model_folder(MODELS, args.model)
+    except RegistryError as e:
+        sys.exit(f"error: {e}")
+    bundle = load_bundle(folder)
     if not bundle.reference:
-        sys.exit(f"error: {args.model} was saved without a reference; train the model again")
+        sys.exit(f"error: {folder} was saved without a reference; train the model again")
     report = {"model": f"{bundle.metadata['name']}/{bundle.metadata['version']}", "checks": []}
     try:
         if args.parts:
