@@ -1,0 +1,175 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#     "structured-data-models==0.4.0",
+#     "torch==2.14.1",
+#     "pandas>=3.1.2",
+#     "pyarrow>=26.0.1",
+# ]
+# ///
+"""Week 7.4, step 2: score the rolling folds with NVIDIA Kumo Tabular.
+
+Runs in its own environment (the block above), so PyTorch and the NVIDIA library never become part
+of the project. It reads the tables of kumo_prepare.py, does not import ``src`` and never opens the
+labels of the evaluation parts.
+
+Usage:
+    uv run --script scripts/experiments/kumo_score.py check --size small --context 1000 --query 1000
+    uv run --script scripts/experiments/kumo_score.py check --size large
+    uv run --script scripts/experiments/kumo_score.py run --size large --draws 8
+
+``check`` uses training parts of fold 1 only. ``run`` saves each draw, so a stopped run continues.
+The probabilities are those of the context, not yet corrected for its extra failures.
+"""
+
+import argparse
+import json
+import os
+import time
+from pathlib import Path
+
+os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"  # read when the libraries are imported
+os.environ["DO_NOT_TRACK"] = "1"
+
+import numpy as np
+import pandas as pd
+import sdm
+import sdm.processing as sp
+import torch
+
+DATA = Path(__file__).resolve().parents[2] / "data" / "parquet" / "kumo"
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+CHUNK = 1_000  # questions per call
+
+
+def load(fold: int, with_query: bool) -> tuple[sdm.TableTensor, dict, int]:
+    """Pool and questions of a fold as one table, so that codes get the same number in both."""
+    folder = DATA / f"fold_{fold}"
+    info = json.loads((folder / "info.json").read_text(encoding="utf-8"))
+    pool = pd.read_parquet(folder / "pool.parquet")
+    n = len(pool)
+    if with_query:
+        pool = pd.concat([pool, pd.read_parquet(folder / "query.parquet")], ignore_index=True)
+    pool["Response"] = pool.Response.fillna(0).astype("int64")  # questions: never read again
+    codes = set(info["categorical"])
+    for c in info["columns"]:
+        pool[c] = pool[c].astype("object" if c in codes else "float32")
+    kinds = {c: "categorical" if c in codes else "numerical" for c in info["columns"]}
+    table = sdm.TableTensor.from_pandas(pool, {**kinds, "Response": "categorical"}, device="cpu")
+    return table, info, n
+
+
+def recipe_for(model, draw: int):
+    """NVIDIA's preparation, with its three ways to scale numbers taking turns over the draws.
+
+    It rotates them over the members of one ensemble; a single member would always get the first.
+    """
+    recipe = model.default_recipe()
+    found = [m for m in recipe.features.modules() if isinstance(m, sp.Choice)]
+    assert found, "the recipe has changed: no Choice in it"
+    for choice in found:
+        options = list(choice.options)
+        k = draw % len(options)
+        choice.options = torch.nn.ModuleList(options[k:] + options[:k])
+    return recipe
+
+
+def score(
+    model, table, context: np.ndarray, query: np.ndarray, draw: int
+) -> tuple[np.ndarray, dict]:
+    """Failure probability of the ``query`` rows given the ``context`` rows, and what it took."""
+
+    def rows(i: np.ndarray):
+        return table[torch.from_numpy(np.asarray(i, dtype="int64"))].to(DEVICE)
+
+    if DEVICE == "cuda":
+        torch.cuda.reset_peak_memory_stats()
+    start = time.time()
+    with torch.autocast(DEVICE, dtype=torch.float16, enabled=DEVICE == "cuda"):
+        known = rows(context)
+        model.fit(
+            known.drop_columns("Response"),
+            known[:, "Response"],
+            recipe=recipe_for(model, draw),
+            num_estimators=1,
+            generator=torch.Generator(DEVICE).manual_seed(draw),
+        )
+        del known
+        fitted = time.time()
+        p = [
+            model.predict(rows(query[i : i + CHUNK]).drop_columns("Response"))["1"]
+            .numerical.float().cpu().numpy().ravel()
+            for i in range(0, len(query), CHUNK)
+        ]  # fmt: skip
+    done = time.time()
+    model.clear()
+    p = np.concatenate(p)
+    if len(p) != len(query) or not np.isfinite(p).all():
+        raise ValueError("wrong number of probabilities, or some are not finite")
+    peak = torch.cuda.max_memory_allocated() / 2**30 if DEVICE == "cuda" else float("nan")
+    return p, {
+        "fit_seconds": fitted - start,
+        "seconds_per_1000": (done - fitted) / len(query) * 1000,
+        "peak_gib": peak,
+    }
+
+
+def average_precision(y: np.ndarray, p: np.ndarray) -> float:
+    y = y[np.argsort(-p, kind="stable")]
+    return float((np.cumsum(y) / np.arange(1, len(y) + 1))[y == 1].mean())
+
+
+def check(args: argparse.Namespace) -> None:
+    table, info, n = load(1, with_query=False)
+    sets = np.load(DATA / "fold_1" / "check.npz")
+    y = pd.read_parquet(DATA / "fold_1" / "pool.parquet", columns=["Response"]).Response.to_numpy()
+    context, query = sets["context"], sets["query"][: args.query]
+    if args.context < len(context):  # keep 10% failures in a small context
+        bad, good = context[y[context] == 1], context[y[context] == 0]
+        k = args.context // 10
+        context = np.concatenate([bad[:k], good[: args.context - k]])
+    model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
+    print(f"{DEVICE}, {args.size}, context {len(context):,}, questions {len(query):,}")
+    for draw in range(args.draws):
+        p, cost = score(model, table, context, query, draw)
+        text = ", ".join(f"{k} {v:.2f}" for k, v in cost.items())
+        print(
+            f"draw {draw}: PR-AUC {average_precision(y[query], p):.3f}, mean {p.mean():.3f}, {text}"
+        )
+    print(f"failures: questions {y[query].mean():.3f}, context {y[context].mean():.3f}")
+    alone = np.concatenate([score(model, table, context, query[[i]], draw)[0] for i in range(3)])
+    print(f"alone against together: largest difference {np.abs(alone - p[:3]).max():.1e}")
+
+
+def run(args: argparse.Namespace) -> None:
+    model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
+    for fold in range(1, 5):
+        folder = DATA / f"fold_{fold}"
+        files = [folder / f"kumo_{args.size}_draw_{d}.npz" for d in range(args.draws)]
+        if all(f.exists() for f in files):
+            continue
+        table, info, n = load(fold, with_query=True)
+        draws = np.load(folder / "draws.npy")
+        for d, file in enumerate(files):
+            if file.exists():
+                continue
+            p, cost = score(model, table, draws[d], np.arange(n, n + info["evaluation_parts"]), d)
+            part = file.with_suffix(".part.npz")
+            np.savez(part, p=p, **cost)
+            part.replace(file)
+            print(f"fold {fold}, draw {d}: {cost}", flush=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("what", choices=["check", "run"])
+    ap.add_argument("--size", choices=["small", "medium", "large"], default="large")
+    ap.add_argument("--draws", type=int, default=1)
+    ap.add_argument("--context", type=int, default=60_000, help="only for check")
+    ap.add_argument("--query", type=int, default=4_096, help="only for check")
+    args = ap.parse_args()
+    (check if args.what == "check" else run)(args)
+
+
+if __name__ == "__main__":
+    main()

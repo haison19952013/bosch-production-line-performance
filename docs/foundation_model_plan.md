@@ -1,6 +1,12 @@
 # Plan 7.4: NVIDIA Kumo Tabular against the working model S
 
-**Status (2026-12-22): on hold until the network is better.** Not started, nothing downloaded. Next step: stage A (about 0.3 GB), then ask again before stage B (about 2.8 GB). The decision rule in section 4 still needs the user's approval. Recheck versions and limits before starting.
+**Status (2026-12-26): started.** The tables are prepared (step P). Versions rechecked: SDM 0.4.0 is still the newest, the limits are unchanged, torch 2.14.1 for CUDA 13.0 exists for Windows. Waiting for the user's approval of the downloads, the separate environment and the decision rule.
+
+**Changes made before any score of the model was seen (2026-12-26):**
+- **Scaling of numbers.** NVIDIA's preparation has three ways to scale numbers and rotates them over the members of one ensemble. With one draw at a time every draw would get the first way. The scoring script rotates them over the draws, which is what an ensemble of eight would do.
+- **Passes come from the fold's 30% pool**, the same one S draws from, not from all training passes. The pass shares in section 4 are calculated accordingly.
+- **Settings of S** are those of 24 Dec 2026, also for ranking the columns and for XGB-100.
+- **Files.** The helper functions are in `src/research/context.py`, not in `src/context.py`. Steps P and scoring are `scripts/experiments/kumo_prepare.py` and `kumo_score.py`.
 
 Written 2026-12-22. Plan only: nothing was installed or downloaded except web pages and one paper PDF. "Estimate" marks my own arithmetic, not a measurement or a published figure.
 
