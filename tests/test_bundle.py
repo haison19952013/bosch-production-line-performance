@@ -28,14 +28,21 @@ def bundle(parts):
     numeric = ["L0_S1_F1", "L3_S32_F2", "L3_S33_F3"]
     spec = FeatureSpec(numeric, numeric[:2], {"L3_S32_F9": ["T1", "T2"]})
     model = fit(build_features(parts, spec), parts.Response.to_numpy(), seeds=(0, 1))
-    return Bundle(model, spec, {"threshold": 10 / 510}, {"name": "tiny"}, {"L0_S1_F1": [-1.5, 2.0]})
+    return Bundle(
+        model,
+        spec,
+        {"threshold": 10 / 510},
+        {"name": "tiny"},
+        {"L0_S1_F1": [-1.5, 2.0]},
+        {"parts": 4_000},
+    )
 
 
 def test_a_loaded_model_gives_exactly_the_same_scores(tmp_path, bundle, parts):
     loaded = load_bundle(save_bundle(tmp_path / "models" / "v1", bundle))
     np.testing.assert_array_equal(loaded.predict(parts), bundle.predict(parts))
     assert loaded.spec == bundle.spec and loaded.alert == bundle.alert
-    assert loaded.ranges == bundle.ranges
+    assert loaded.ranges == bundle.ranges and loaded.reference == bundle.reference
     assert loaded.metadata["name"] == "tiny"
     assert [p.name for p in (tmp_path / "models").iterdir()] == ["v1"]
 

@@ -12,11 +12,16 @@ flowchart TD
     manifest[data_manifest.json<br/>checksums] --> train
     train --> bundle[(models/model_s/version<br/>model, column list, alert rule, metadata)]
     bundle --> score[src/score.py<br/>files of parts]
+    bundle --> monitor[src/monitor.py<br/>checks]
     bundle --> api[src/api.py<br/>single requests]
     feature{{build_features}} -.same code.-> score
     feature -.same code.-> api
     feature -.parity test.-> train
     score --> out[(scores file)]
+    out --> monitor
+    results[(known results)] --> monitor
+    results --> score
+    monitor --> report[report with warnings]
     api --> client[JSON answer]
 ```
 
@@ -27,6 +32,7 @@ flowchart TD
 | [src/train.py](../src/train.py) | Fits S and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
 | [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of S. Reads nothing but the part's own row |
 | [src/score.py](../src/score.py) | Scores files. Can shift the scores to the recent failure rate |
+| [src/monitor.py](../src/monitor.py) | Compares a batch with the training period, and scores with known results |
 | [src/api.py](../src/api.py) | Scores up to 1,000 parts per request, with the stations that raised each score |
 
 Training reads saved tables because that is faster. A test compares them with `build_features`, value by value, so training and scoring cannot drift apart unnoticed.
@@ -87,6 +93,28 @@ The answer has the model version, the rule, and one entry per part in the same o
 
 `GET /health` says that the service is up and which model it holds. `GET /v1/model` lists the training period, prevalence, threshold and known columns.
 
+## Monitoring
+
+`src/monitor.py` compares a batch of at least 10,000 parts with a reference that `src/train.py` saves inside the model folder. The limits come from time batches of the training period.
+
+| Check | Warns when | Tested on 40 real batches |
+|---|---|---|
+| New routes | Many parts visited a set of stations never seen in training | No false warning. Finds the loss of S33 every time |
+| Strange numbers | More than 1% of the parts have a number far outside the training range | No false warning. Finds a unit that is wrong by a factor of 10 at S30 every time |
+| Unknown codes | More than 1% of the parts have a rare or new code | 2 warnings, both for codes that really were rare or new. Finds a changed code format every time |
+| Mean probability, alert rate | Far outside what any training batch showed | No warning, also for the planted faults |
+| Real against predicted failures | Clearly 1.5 times too many or too few | Warned in 9 of 38 batches, 8 of them after failures became rare in block 3 |
+| Recall in the top 1% | Clearly below 0.14 | Warned in 3 of 38 batches |
+
+The last two need `--results`, a file with `Id`, `Response` and `t_max` of parts whose final check is known, and the score files. `src/score.py --results` takes the same file and calculates the recent failure rate from it.
+
+**What it cannot see:**
+- **Lost data of S24, S25, S26, S27, S28, S32 or S38.** Such parts look like normal parts that skipped the station. The program that delivers the data has to check this.
+- **A moderate shift in one column.** Column values change so much from batch to batch that a shift of one standard deviation does not stand out. The usual limit (PSI above 0.25) would warn for more than 100 columns in every batch. The report lists the columns that moved most, without a warning.
+- **A burst like the one at S24.** No check pointed to it. The only warning near its start was about rare codes at another station (S25). The check of real against predicted failures rose to 1.37, below its limit of 1.5, and many of the failures became known only when the burst was nearly over.
+
+Details: [monitoring_check.md](results/monitoring_check.md).
+
 ## How it is tested
 
 GitHub runs lint, format and all tests on every push ([ci.yml](../.github/workflows/ci.yml)). The real data is private, so [src/synthetic.py](../src/synthetic.py) makes parts with the same column names and one hidden risky route. The test builds, trains, scores a file, starts the service, and restarts it. The scores of the service must equal those of the file exactly.
@@ -94,7 +122,7 @@ GitHub runs lint, format and all tests on every push ([ci.yml](../.github/workfl
 ## Not covered
 
 - **Not deployed.** The service has no login, no encryption and no limit on request size, and listens on the local computer only.
-- **No monitoring yet** (week 8d): nobody is warned when the data changes, and no command calculates the recent failure rate.
+- **Nothing runs the monitor for you.** It is a command: someone, or a scheduler, has to start it and read the warnings.
 - **No registry yet** (week 8d): you choose the model folder by hand, and a new model needs a restart.
 - **Requests are not stored**, so they cannot be compared with later results.
 - **One part, one row.** Features that need other parts, such as copies of the same part, are not possible here and are kept out of S on purpose.

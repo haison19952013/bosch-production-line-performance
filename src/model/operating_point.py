@@ -5,6 +5,7 @@ timestamp is ``delay`` in the past, the same rule as the purge in ``src.splits.r
 """
 
 import numpy as np
+import pandas as pd
 
 from src.config import RECENT_PARTS
 from src.model.calibration import logit
@@ -24,6 +25,12 @@ def trailing_failure_rate(
         return float("nan")
     order = np.argsort(np.asarray(t_max)[known], kind="stable")
     return float(np.asarray(y)[known[order[-window:]]].mean())
+
+
+def recent_failure_rate(results: pd.DataFrame, window: int = RECENT_PARTS) -> float:
+    """Failure rate of the ``window`` most recently finished parts of a file of known results."""
+    newest = results.sort_values("t_max", kind="stable").tail(window)
+    return float(newest.Response.mean())
 
 
 def match_mean(p: np.ndarray, rate: float) -> np.ndarray:

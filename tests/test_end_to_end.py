@@ -1,5 +1,6 @@
 """The commands a user runs, one after another, on made-up data: build, train, score and serve."""
 
+import json
 import os
 import socket
 import subprocess
@@ -91,6 +92,21 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
     assert scores.alert[route].mean() > 0.95  # parts of the risky route are flagged
     assert scores.alert[~route].mean() < 0.10  # and few others
     assert average_precision_score(y, scores.probability) > 8 * y.mean()
+
+    # a results file gives the recent failure rate, and the monitor accepts the same files
+    known = pd.read_parquet(folder / "parquet" / "test_labels.parquet")
+    results = folder / "results.parquet"
+    known.assign(t_max=range(len(known))).to_parquet(results)
+    printed = run(folder, *score, "--results", results, "--overwrite")
+    assert f"shifted to a failure rate of {y.mean():.3%}" in printed
+    report = folder / "report.json"
+    monitor = ["src/monitor.py", "--model", model, "--parts", *files, "--scores", out]
+    printed = run(folder, *monitor, "--results", results, "--out", report)
+    status = {c["name"]: c["status"] for c in json.loads(report.read_text())["checks"]}
+    assert status.pop("real against predicted failures") == "ok"
+    assert status.pop("recall in the top 1%") == "ok"
+    assert set(status.values()) == {"skipped"}  # one training batch does not show what is usual
+    assert f"recent failure rate: {y.mean():.3%}" in printed and "0 warnings" in printed
 
     # the service gives exactly the scores of the file, also after a restart
     body = as_request(numeric.head(200), pd.read_parquet(files[1]).head(200))

@@ -3,12 +3,12 @@
 Usage:
     uv run python src/score.py --model models/model_s/<version> \\
         --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet \\
-        --out data/scores/new_parts.parquet --recent-rate 0.0058
+        --out data/scores/new_parts.parquet --results results.parquet
 
-``--parts`` takes one or more Parquet files that share ``Id``. ``--recent-rate`` is the failure rate
-of the last 100,000 parts whose final check is known (``trailing_failure_rate`` in
-src/model/operating_point.py). Without it, or with a small file, the scores are not shifted to it
-and the output says so.
+``--parts`` takes one or more Parquet files that share ``Id``. ``--results`` is a file of parts
+whose final check is known (``Id``, ``Response``, ``t_max``); the failure rate of the last 100,000
+of them is the recent failure rate. ``--recent-rate 0.0058`` gives that number directly. Without
+either, or with few parts to score, the scores are not shifted and the output says so.
 
 Output columns: ``Id``, ``probability`` (of the model), ``alert_probability`` (after the shift, or
 the same as ``probability`` without one), ``alert``, ``rule`` and ``model``. A bad input file stops
@@ -23,9 +23,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.features.parts import BadPartsError, iter_parts
+from src.features.parts import BadPartsError, iter_parts, read_results
 from src.model.bundle import Bundle, load_bundle
-from src.model.operating_point import alerts
+from src.model.operating_point import alerts, recent_failure_rate
 
 
 def score_files(paths: list[Path], bundle: Bundle, recent_rate: float | None) -> pd.DataFrame:
@@ -61,7 +61,9 @@ def main() -> None:
     ap.add_argument("--model", type=Path, required=True, help="folder written by src/train.py")
     ap.add_argument("--parts", type=Path, nargs="+", required=True, help="Parquet files of parts")
     ap.add_argument("--out", type=Path, required=True, help="Parquet file to write")
-    ap.add_argument("--recent-rate", type=float, help="recent failure rate, for example 0.0058")
+    recent = ap.add_mutually_exclusive_group()
+    recent.add_argument("--results", type=Path, help="Parquet file with Id, Response and t_max")
+    recent.add_argument("--recent-rate", type=float, help="recent failure rate, such as 0.0058")
     ap.add_argument("--overwrite", action="store_true", help="replace an existing --out file")
     args = ap.parse_args()
     start = time.time()
@@ -74,7 +76,12 @@ def main() -> None:
     if not (args.model / "metadata.json").is_file():
         sys.exit(f"error: {args.model} is not a saved model")
     try:
-        scores = score_files(args.parts, load_bundle(args.model), args.recent_rate)
+        bundle, rate = load_bundle(args.model), args.recent_rate
+        if args.results:
+            rate = recent_failure_rate(read_results(args.results), bundle.alert["recent_parts"])
+            if not 0 < rate < 1:
+                raise BadPartsError(f"{args.results}: a failure rate of {rate:.0%} cannot be used")
+        scores = score_files(args.parts, bundle, rate)
     except BadPartsError as e:
         sys.exit(f"error: {e}")
     write_scores(scores, args.out)

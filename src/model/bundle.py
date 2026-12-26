@@ -4,6 +4,8 @@ model_seed<k>.ubj   one XGBoost model per seed, in XGBoost's own format (no pick
 feature_spec.json   columns and categorical levels for ``build_features``
 ranges.json         smallest and largest training value per numeric column, to warn about
                     strange input (missing in models saved before 2026-12-26)
+reference.json      what batches of training parts looked like, for src/monitor.py (missing in
+                    models saved before the monitoring of week 8d)
 scoring.json        probability correction and alert rule
 metadata.json       code version, config, data and part checksums, library versions, and the
                     SHA-256 of the files above, which ``load_bundle`` checks
@@ -29,6 +31,7 @@ class Bundle:
     alert: dict  # threshold, cost_false_alarm, cost_miss, recent_parts
     metadata: dict
     ranges: dict[str, list[float]] = field(default_factory=dict)
+    reference: dict = field(default_factory=dict)
 
     def predict(self, parts: pd.DataFrame) -> np.ndarray:
         """Failure probability of raw parts, before any shift to the recent failure rate."""
@@ -58,6 +61,9 @@ def save_bundle(folder: Path, bundle: Bundle) -> Path:
     )
     if bundle.ranges:
         _write_json(part / "ranges.json", bundle.ranges)
+    if bundle.reference:
+        text = json.dumps(bundle.reference, separators=(",", ":"))  # long lists, so no indent
+        (part / "reference.json").write_text(text, encoding="utf-8", newline="\n")
     files = {p.name: sha256_file(p) for p in sorted(part.iterdir())}
     _write_json(part / "metadata.json", {**bundle.metadata, "files": files})
     part.rename(folder)
@@ -77,8 +83,9 @@ def load_bundle(folder: Path) -> Bundle:
         m.load_model(folder / name)
         models.append(m)
     spec = FeatureSpec.from_json((folder / "feature_spec.json").read_text(encoding="utf-8"))
-    ranges = {}
-    if "ranges.json" in metadata["files"]:
-        ranges = json.loads((folder / "ranges.json").read_text(encoding="utf-8"))
+    ranges, reference = (
+        json.loads((folder / name).read_text(encoding="utf-8")) if name in metadata["files"] else {}
+        for name in ("ranges.json", "reference.json")
+    )
     model = WorkingModel(models, scoring["pass_share"])
-    return Bundle(model, spec, scoring["alert"], metadata, ranges)
+    return Bundle(model, spec, scoring["alert"], metadata, ranges, reference)
