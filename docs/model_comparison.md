@@ -2,7 +2,7 @@
 
 Can a pretrained foundation model for tables replace a tuned XGBoost model on a rare-failure problem? We compared **S**, the XGBoost model this project uses, with **Kumo Tabular**, NVIDIA's model that makes predictions without being trained on your data.
 
-**Status: draft, 26 December 2026.** The Kaggle score of Kumo is still missing (section 3).
+**Status: draft, 26 December 2026.**
 
 ## The short answer
 
@@ -82,12 +82,27 @@ By the rule, the first condition is met and the other two are not: Kumo is worse
 - **Model size matters.** The small version reaches 0.0999 on the same 100 columns.
 - **More columns did not help.** The small version falls to 0.0936 with 415 to 448 columns. NVIDIA pretrained the model on at most 100.
 
-**Outside check on Kaggle.** Kaggle's test parts are mixed in time with the training parts. This is an easier question than predicting later parts, and it did not influence the decision. The score is MCC, with the threshold that was best on our blocks.
+**Outside check on Kaggle: a higher score for the wrong reason.** Kaggle's test parts are mixed in time with the training parts, which is an easier question than predicting later parts. The score is MCC. It did not influence the decision.
 
-| Model | Private | Public |
+| Model | Threshold | Private | Public |
+|---|---|---|---|
+| S | best on our blocks | 0.248 | 0.236 |
+| Kumo | best on our blocks | **0.276** | **0.263** |
+| S | cost rule | 0.212 | 0.204 |
+| Kumo | cost rule | 0.198 | 0.187 |
+
+With the best threshold, Kumo looks clearly better. But the Bosch data contains **copies**: some parts appear twice, with nearly the same measurements and neighbouring Ids. Kaggle split the parts at random, so a test part can have a copy with a known result in the training data.
+
+| Kaggle parts | Number | Have a copy that failed |
 |---|---|---|
-| S | 0.248 | 0.236 |
-| Kumo | *running* | *running* |
+| All | 1,183,748 | 0.3% |
+| Flagged by both | 3,090 | 10.3% |
+| Flagged only by S | 306 | 27.1% |
+| Flagged only by Kumo | 809 | **62.3%** |
+
+Most of Kumo's extra alerts are parts whose copy failed. Kumo has every known failure in its context at prediction time, so it can recognize a copy. A factory would not have that information: in many pairs, the second record did not exist yet when the first part was checked. Our time blocks keep copies on the same side, and there the advantage is not reliable.
+
+The lesson is wider than this project: **an in-context model can exploit near-duplicates more easily than a tree model, so a random split can flatter it.**
 
 ## 4. Do they find the same failures?
 
@@ -191,4 +206,4 @@ The first three rows follow from our measurements. The last three are our judgem
 | Same failures, alerts, averaging | [model_overlap.md](results/model_overlap.md) |
 | Stations | [foundation_model_stations.md](results/foundation_model_stations.md) |
 | Rule, sources and limits, written before the run | [foundation_model_plan.md](foundation_model_plan.md) |
-| Kaggle files of S | [kaggle_submission_v3.md](results/kaggle_submission_v3.md) |
+| Kaggle files of S and of Kumo, copies | [kaggle_submission_v3.md](results/kaggle_submission_v3.md), [kaggle_submission_kumo.md](results/kaggle_submission_kumo.md) |

@@ -75,6 +75,42 @@ def prepare() -> None:
     print({k: v for k, v in info.items() if k not in ("columns", "categorical")})
 
 
+def copies(kumo: pd.Series) -> pd.DataFrame:
+    """How many flagged Kaggle parts have a copy with a known result in the training parts.
+
+    Copy: same start time and an Id at most 3 away (leakage risk 11). Read after the scores came
+    back, to explain them; used for nothing else. ``kumo`` is true or false per Id.
+    """
+    s = pd.read_csv(DATA / "submissions" / "submission_S81_mcc.csv").set_index("Id").Response == 1
+    k = kumo.loc[s.index].to_numpy()
+    s, ids = s.to_numpy(), s.index.to_numpy()
+    start = pd.read_parquet(PARQUET / "test_date_summary.parquet", columns=["Id", "t_min"])
+    start = start.set_index("Id").t_min.loc[ids].to_numpy()
+    tl = load_timeline()
+    pool = tl.iloc[pool_positions(tl)].set_index("Id")
+    found, failed = np.zeros(len(ids), dtype=bool), np.zeros(len(ids), dtype=bool)
+    for d in (-3, -2, -1, 1, 2, 3):
+        other = pool.reindex(ids + d)
+        same = other.t_min.to_numpy() == start
+        found |= same
+        failed |= same & (other.Response.to_numpy() == 1)
+    groups = {
+        "all Kaggle parts": np.ones(len(ids), dtype=bool),
+        "flagged by S and Kumo": s & k,
+        "flagged only by S": s & ~k,
+        "flagged only by Kumo": k & ~s,
+    }
+    return pd.DataFrame(
+        {
+            "group": n,
+            "parts": f"{m.sum():,}",
+            "have a copy in the training parts": f"{found[m].mean():.1%}",
+            "the copy failed": f"{failed[m].mean():.1%} ({failed[m].sum():,})",
+        }
+        for n, m in groups.items()
+    )
+
+
 def write() -> None:
     info = json.loads((FOLDER / "info.json").read_text(encoding="utf-8"))
     raw = [np.load(FOLDER / f"kumo_large_draw_{d}.npz")["p"] for d in range(DRAWS)]
@@ -114,6 +150,18 @@ def write() -> None:
         "The MCC threshold comes from the rolling folds, so its rolling MCC is slightly "
         "optimistic. Scores are not shifted to the recent failure rate, as for the files of S. "
         "The Kaggle score is an external check and never drives a model choice.",
+        "",
+        "## Does Kumo recognize copies?",
+        "",
+        "Kaggle split the parts at random, so a test part can have a copy with a known result "
+        "among the training parts (same start time, Id at most 3 away; leakage risk 11). Files "
+        "with the MCC threshold:",
+        "",
+        md_table(copies(p >= cut)),
+        "",
+        "Most parts that only Kumo flags have a copy that failed. Kumo reads the labelled parts "
+        "when it predicts, so it can recognize a copy. A factory does not have this information, "
+        "and the rolling folds keep copies on one side.",
     ]
     (RESULTS / "kaggle_submission_kumo.md").write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text))
