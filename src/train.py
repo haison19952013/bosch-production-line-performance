@@ -24,12 +24,21 @@ import numpy as np
 import pandas as pd
 
 from src.config import CONFIG_FILE, load_config
-from src.features.tables import value_ranges
+from src.features.featurize import FeatureSpec, build_features
+from src.features.parts import iter_parts
+from src.features.tables import CATEGORICAL, value_ranges
 from src.manifest import TRAINING_FILES, check, sha256_json
 from src.model.bundle import Bundle, save_bundle
 from src.model.calibration import theory_threshold
-from src.model.working_model import category_candidates, fit, load_training
-from src.my_dirs import MODELS, ROOT
+from src.model.monitoring import (
+    build_reference,
+    count_bins,
+    describe,
+    fit_edges,
+    station_columns,
+)
+from src.model.working_model import WorkingModel, category_candidates, fit, load_training
+from src.my_dirs import MODELS, PARQUET, ROOT
 from src.splits import assert_no_test, load_timeline, pool_positions, rolling_folds
 
 LIBRARIES = ("xgboost", "imbalanced-learn", "scikit-learn", "numpy", "pandas", "pyarrow", "duckdb")
@@ -61,6 +70,32 @@ def code_version(allow_dirty: bool) -> dict:
     return {"commit": git("rev-parse", "HEAD"), "dirty": dirty}
 
 
+def make_reference(
+    parts: pd.DataFrame,
+    model: WorkingModel,
+    spec: FeatureSpec,
+    edges: list[np.ndarray],
+    threshold: float,
+) -> dict:
+    """What the training ``parts`` (``Id`` and ``t_min``) look like, for src/monitor.py.
+
+    Every training part is read and scored, not only the sample that the model was fitted on.
+    """
+    start = parts.set_index("Id").t_min
+    counts, rows, ranges = 0, [], value_ranges()
+    for raw in iter_parts([PARQUET / "train_numeric.parquet", CATEGORICAL], spec):
+        raw = raw[raw.Id.isin(start.index)].reset_index(drop=True)
+        if raw.empty:
+            continue
+        x = build_features(raw, spec)
+        counts = counts + count_bins(x, spec.kept_columns, edges)
+        rows.append(describe(raw, x, spec, ranges).assign(p=model.predict(x)))
+    rows = pd.concat(rows, ignore_index=True)
+    bins = (spec.kept_columns, edges, counts)
+    stations = [c.removeprefix("cnt_") for c in station_columns(x)]
+    return build_reference(rows, start.loc[rows.Id].to_numpy(), stations, bins, threshold)
+
+
 def train(config: dict, out: Path, code: dict) -> Path:
     """Fit the model of ``config`` and save it in ``out/<name>/<time of the run>``."""
     now = datetime.now(UTC)
@@ -69,8 +104,12 @@ def train(config: dict, out: Path, code: dict) -> Path:
     parts = tl.iloc[window_positions(tl, config["training"]["window"])]
     ids = parts.Id.to_numpy()
     x, y, spec = load_training(ids, category_candidates(tl), config["training"]["pool_pct"])
+    edges = fit_edges(x.iloc[::3], spec.kept_columns)  # a third is plenty for deciles
     model = fit(x, y, config=config)
+    del x
     alert = config["alert"]
+    threshold = theory_threshold(alert["cost_false_alarm"], alert["cost_miss"])
+    reference = make_reference(parts, model, spec, edges, threshold)
     metadata = {
         "name": config["name"],
         "version": now.strftime("%Y%m%d-%H%M%S"),
@@ -93,9 +132,9 @@ def train(config: dict, out: Path, code: dict) -> Path:
         "libraries": {n: version(n) for n in LIBRARIES},
         "uv_lock_sha256": sha256_json((ROOT / "uv.lock").read_text(encoding="utf-8")),
     }
-    rule = {"threshold": theory_threshold(alert["cost_false_alarm"], alert["cost_miss"]), **alert}
+    rule = {"threshold": threshold, **alert}
     folder = out / config["name"] / metadata["version"]
-    return save_bundle(folder, Bundle(model, spec, rule, metadata, value_ranges()))
+    return save_bundle(folder, Bundle(model, spec, rule, metadata, value_ranges(), reference))
 
 
 def main() -> None:

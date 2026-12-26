@@ -111,6 +111,28 @@ def iter_parts(
         yield df
 
 
+def read_results(path: Path) -> pd.DataFrame:
+    """Known results: ``Id``, ``Response`` (0 or 1) and ``t_max`` (when the part finished)."""
+    if not path.is_file():
+        raise BadPartsError(f"{path} does not exist")
+    try:
+        names = pq.read_schema(path).names
+    except pa.ArrowInvalid as e:
+        raise BadPartsError(f"{path} is not a Parquet file") from e
+    if missing := [c for c in ("Id", "Response", "t_max") if c not in names]:
+        raise BadPartsError(f"{path} has no column {_some(missing)}")
+    df = pd.read_parquet(path, columns=["Id", "Response", "t_max"])
+    if df.empty:
+        raise BadPartsError(f"{path} has no parts")
+    if df.isna().any(axis=None):
+        raise BadPartsError(f"{path} has empty values; leave out parts without a result")
+    if not df.Response.isin([0, 1]).all():
+        raise BadPartsError(f"{path} has values other than 0 and 1 in Response")
+    if df.Id.duplicated().any():
+        raise BadPartsError(f"{path} has the same Id more than once")
+    return df
+
+
 def unknown_columns(numeric: dict, categorical: dict, spec: FeatureSpec) -> list[str]:
     """Names in one record that the model does not know.
 
@@ -148,18 +170,27 @@ def parts_from_records(records: list[tuple[int, dict, dict]], spec: FeatureSpec)
     return pd.concat([pd.Series(ids, name="Id"), numbers, text], axis=1)
 
 
-def strange_values(
-    numeric: dict, categorical: dict, spec: FeatureSpec, ranges: dict[str, list[float]]
-) -> list[tuple[str, str]]:
-    """(column, reason) for values of one record that can be scored but look wrong.
+def strange_limits(
+    ranges: dict[str, list[float]], columns: list[str]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Lowest and highest number per column that is not strange.
 
     A number is strange when it lies further outside the training range than that range is wide.
     Warning at the range itself would hit 12% of the valid parts; this limit hits 0.055%.
     """
+    low, high = np.array([ranges[c] for c in columns], dtype="float64").reshape(-1, 2).T
+    return low - (high - low), high + (high - low)
+
+
+def strange_values(
+    numeric: dict, categorical: dict, spec: FeatureSpec, ranges: dict[str, list[float]]
+) -> list[tuple[str, str]]:
+    """(column, reason) for values of one record that can be scored but look wrong."""
     out = []
-    for c, v in numeric.items():
+    lowest, highest = strange_limits(ranges, list(numeric))
+    for (c, v), least, most in zip(numeric.items(), lowest, highest, strict=True):
         low, high = ranges[c]
-        if not low - (high - low) <= v <= high + (high - low):
+        if not least <= v <= most:
             out.append((c, f"{v:g} is far outside the training range ({low:g} to {high:g})"))
     for c, v in categorical.items():
         if v not in spec.category_levels[c]:

@@ -12,11 +12,16 @@ flowchart TD
     manifest[data_manifest.json<br/>checksums] --> train
     train --> bundle[(models/model_s/version<br/>model, column list, alert rule, metadata)]
     bundle --> score[src/score.py<br/>files of parts]
+    bundle --> monitor[src/monitor.py<br/>checks]
     bundle --> api[src/api.py<br/>single requests]
     feature{{build_features}} -.same code.-> score
     feature -.same code.-> api
     feature -.parity test.-> train
     score --> out[(scores file)]
+    out --> monitor
+    results[(known results)] --> monitor
+    results --> score
+    monitor --> report[report with warnings]
     api --> client[JSON answer]
 ```
 
@@ -27,6 +32,7 @@ flowchart TD
 | [src/train.py](../src/train.py) | Fits S and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
 | [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of S. Reads nothing but the part's own row |
 | [src/score.py](../src/score.py) | Scores files. Can shift the scores to the recent failure rate |
+| [src/monitor.py](../src/monitor.py) | Compares a batch with the training period, and scores with known results |
 | [src/api.py](../src/api.py) | Scores up to 1,000 parts per request, with the stations that raised each score |
 
 Training reads saved tables because that is faster. A test compares them with `build_features`, value by value, so training and scoring cannot drift apart unnoticed.
@@ -94,7 +100,7 @@ GitHub runs lint, format and all tests on every push ([ci.yml](../.github/workfl
 ## Not covered
 
 - **Not deployed.** The service has no login, no encryption and no limit on request size, and listens on the local computer only.
-- **No monitoring yet** (week 8d): nobody is warned when the data changes, and no command calculates the recent failure rate.
+- **Nothing runs the monitor for you.** It is a command: someone, or a scheduler, has to start it and read the warnings.
 - **No registry yet** (week 8d): you choose the model folder by hand, and a new model needs a restart.
 - **Requests are not stored**, so they cannot be compared with later results.
 - **One part, one row.** Features that need other parts, such as copies of the same part, are not possible here and are kept out of S on purpose.

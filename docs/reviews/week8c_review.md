@@ -8,7 +8,7 @@ The model did not change this week. It got automatic tests on GitHub and a web s
 
 | The plan says | Status |
 |---|---|
-| CI is green in under 3 minutes without the real data | Done for 8c.1: the first run took one minute. The version with the service has not run on GitHub yet; it runs with the next push |
+| CI is green in under 3 minutes without the real data | Done for 8c.1: the first run took one minute. The version with the service ran on 26 Dec 2026, also in about one minute |
 | The API gives the same score as the batch scorer for 200 parts | Done, on 200 real parts and on 200 made-up parts. Difference 0 |
 | The service answers `/health` after a restart | Done, tested on every run |
 
@@ -78,7 +78,7 @@ The times were measured on this PC with one client, 100 requests each, and inclu
 - **Not for a network.** The service has no login and no limit on request size. It listens on this computer only.
 - **No limit on speed was tested:** one client, no parallel requests.
 - **The test tool warns** that `httpx` will be replaced in `starlette`'s test client. It works today.
-- **Only the service warns about strange values.** The file scorer does not yet; monitoring (8d) should count them.
+- **The file scorer does not warn about strange values.** Since 8d.2, `src/monitor.py` counts them for a batch.
 - **Models saved before 26 Dec 2026** have no value ranges. The file scorer still uses them, the service asks for a new training run.
 - **Results on made-up data say nothing about Bosch.**
 - **Monitoring, registry and retraining over time** come in week 8d.
