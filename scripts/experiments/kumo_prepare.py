@@ -15,10 +15,13 @@ Test split never read. Nothing here has a label of an evaluation part except sco
 the scoring script does not open. Writes data/parquet/kumo/fold_<k>/.
 
 Usage: uv run python scripts/experiments/kumo_prepare.py   (about 2 minutes)
+With ``--columns 500`` the tables of the extra run with more columns go to data/parquet/kumo_500/.
 """
 
+import argparse
 import json
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -40,8 +43,7 @@ from src.research.context import draw_context, filled_columns, rank_columns
 from src.research.fold_models import WORKERS
 from src.splits import assert_no_test, inner_time_split, load_timeline, rolling_folds
 
-OUT = PARQUET / "kumo"
-COLUMNS, SIZE, DRAWS = 100, 60_000, 8
+SIZE, DRAWS = 60_000, 8
 CHECK_FAILURES, CHECK_PARTS = 100, 4_096
 
 
@@ -61,14 +63,14 @@ def check_set(tl: pd.DataFrame, ids: np.ndarray, y: np.ndarray, delay: float) ->
     }
 
 
-def prepare(k: int) -> str:
+def prepare(k: int, columns: int) -> str:
     tl = load_timeline()
     fold = rolling_folds(tl)[k]
     ids, split = tl.Id.to_numpy(), tl.split.to_numpy()
     for rows in (fold.train, fold.evaluate):
         assert_no_test(split[rows])
     train_ids, eval_ids = ids[fold.train], ids[fold.evaluate]
-    out: Path = OUT / f"fold_{k + 1}"
+    out: Path = PARQUET / ("kumo" if columns == 100 else f"kumo_{columns}") / f"fold_{k + 1}"
     out.mkdir(parents=True, exist_ok=True)
 
     cnt, keep = counts_with_flag(), keep_part_sql(POOL_PCT, "n")
@@ -78,7 +80,7 @@ def prepare(k: int) -> str:
     x = x[filled_columns(x, y)]
     x = pd.concat([x, load_category_codes(pool_ids, levels)], axis=1)
     offered = x.shape[1]
-    top = rank_columns(fit(x, y), COLUMNS)
+    top = rank_columns(fit(x, y), columns)
     x = x[top].copy()
     model = fit(x, y)
 
@@ -92,7 +94,10 @@ def prepare(k: int) -> str:
     raw = [c for c in top if c in set(raw_numeric_columns())]
     q, y_eval, _ = load_features("true", raw, cnt, eval_ids)
     q = pd.concat([q, load_category_codes(eval_ids, levels)], axis=1)[top]
-    scores = {"xgb_100": model.predict(q), "xgb_100_draw_0": small.predict(q)}
+    scores = {
+        f"xgb_{columns}": model.predict(q),
+        f"xgb_{columns}_draw_0": small.predict(q),
+    }
     pd.DataFrame({"Id": np.sort(eval_ids), "Response": y_eval, **scores}).to_parquet(
         out / "scores.parquet", index=False
     )
@@ -119,8 +124,11 @@ def prepare(k: int) -> str:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--columns", type=int, default=100)
+    args = ap.parse_args()
     with ProcessPoolExecutor(WORKERS) as workers:
-        for line in workers.map(prepare, range(4)):
+        for line in workers.map(partial(prepare, columns=args.columns), range(4)):
             print(line, flush=True)
 
 

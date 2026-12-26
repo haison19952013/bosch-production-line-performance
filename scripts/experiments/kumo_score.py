@@ -45,14 +45,14 @@ import sdm
 import sdm.processing as sp
 import torch
 
-DATA = Path(__file__).resolve().parents[2] / "data" / "parquet" / "kumo"
+PARQUET = Path(__file__).resolve().parents[2] / "data" / "parquet"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 CHUNK = 1_000  # questions per call
 
 
-def load(fold: int, with_query: bool) -> tuple[sdm.TableTensor, dict, int]:
+def load(data: Path, fold: int, with_query: bool) -> tuple[sdm.TableTensor, dict, int]:
     """Pool and questions of a fold as one table, so that codes get the same number in both."""
-    folder = DATA / f"fold_{fold}"
+    folder = data / f"fold_{fold}"
     info = json.loads((folder / "info.json").read_text(encoding="utf-8"))
     pool = pd.read_parquet(folder / "pool.parquet")
     n = len(pool)
@@ -127,10 +127,10 @@ def average_precision(y: np.ndarray, p: np.ndarray) -> float:
     return float((np.cumsum(y) / np.arange(1, len(y) + 1))[y == 1].mean())
 
 
-def check(args: argparse.Namespace) -> None:
-    table, info, n = load(1, with_query=False)
-    sets = np.load(DATA / "fold_1" / "check.npz")
-    y = pd.read_parquet(DATA / "fold_1" / "pool.parquet", columns=["Response"]).Response.to_numpy()
+def check(args: argparse.Namespace, data: Path) -> None:
+    table, info, n = load(data, 1, with_query=False)
+    sets = np.load(data / "fold_1" / "check.npz")
+    y = pd.read_parquet(data / "fold_1" / "pool.parquet", columns=["Response"]).Response.to_numpy()
     context, query = sets["context"], sets["query"][: args.query]
     if args.context < len(context):  # keep 10% failures in a small context
         bad, good = context[y[context] == 1], context[y[context] == 0]
@@ -149,14 +149,14 @@ def check(args: argparse.Namespace) -> None:
     print(f"alone against together: largest difference {np.abs(alone - p[:3]).max():.1e}")
 
 
-def run(args: argparse.Namespace) -> None:
+def run(args: argparse.Namespace, data: Path) -> None:
     model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
     for fold in range(1, 5):
-        folder = DATA / f"fold_{fold}"
+        folder = data / f"fold_{fold}"
         files = [folder / f"kumo_{args.size}_draw_{d}.npz" for d in range(args.draws)]
         if all(f.exists() for f in files):
             continue
-        table, info, n = load(fold, with_query=True)
+        table, info, n = load(data, fold, with_query=True)
         draws = np.load(folder / "draws.npy")
         for d, file in enumerate(files):
             if file.exists():
@@ -173,10 +173,12 @@ def main() -> None:
     ap.add_argument("what", choices=["check", "run"])
     ap.add_argument("--size", choices=["small", "medium", "large"], default="large")
     ap.add_argument("--draws", type=int, default=1)
+    ap.add_argument("--columns", type=int, default=100, help="as in kumo_prepare.py")
     ap.add_argument("--context", type=int, default=60_000, help="only for check")
     ap.add_argument("--query", type=int, default=4_096, help="only for check")
     args = ap.parse_args()
-    (check if args.what == "check" else run)(args)
+    data = PARQUET / ("kumo" if args.columns == 100 else f"kumo_{args.columns}")
+    (check if args.what == "check" else run)(args, data)
 
 
 if __name__ == "__main__":
