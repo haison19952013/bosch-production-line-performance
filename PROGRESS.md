@@ -7,7 +7,7 @@ Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted fro
 | Week | Status | Notes |
 |---|---|---|
 | 1 to 6 | Project part done | Review sheets in [docs/reviews/](docs/reviews/). Practice, reading and interview items are tracked in the sheet. |
-| 7 | 7.1 to 7.4 done | 7.4 (NVIDIA model): no-go, S stays ([result](docs/results/foundation_model.md)). Open: 7.5, the [document comparing S and the NVIDIA model](docs/model_comparison.md) is drafted; the Kaggle score of Kumo and the user's review are missing. Review: [docs/reviews/week7_review.md](docs/reviews/week7_review.md). |
+| 7 | 7.1 to 7.4 done | 7.4 (NVIDIA model): no-go, S stays ([result](docs/results/foundation_model.md)). Open: 7.5, the [document comparing S and the NVIDIA model](docs/model_comparison.md) is drafted; the Kaggle score of Kumo and the user's review are missing. Then 7.6: a clearer name for model S. Review: [docs/reviews/week7_review.md](docs/reviews/week7_review.md). |
 | 8 | 8.1 and 8.2 done | Review: [docs/reviews/week8_review.md](docs/reviews/week8_review.md). 8.1 changed the settings of S and its alert rule. 8.3 (the one-shot test) waits for 7.5 and for the user's choice of what to test. |
 | 8b | Done | Review: [docs/reviews/week8b_review.md](docs/reviews/week8b_review.md). `src/train.py` saves a trained S as one folder, `src/score.py` scores files of new parts with it. |
 | 8c | Done | Review: [docs/reviews/week8c_review.md](docs/reviews/week8c_review.md). GitHub tests every push on made-up data; `src/api.py` serves the model; [docs/architecture.md](docs/architecture.md). |
