@@ -12,7 +12,7 @@ parts of the blocks whose label is known by then.
 Test split never used. Writes docs/results/monitoring_check.md. The four models are kept in
 models/monitoring_check/ (git-ignored) and used again; delete them after a change to S.
 
-Usage: uv run python scripts/experiments/monitoring_check.py   (about 4 minutes the first time)
+Usage: uv run python scripts/experiments/monitoring_check.py   (4 minutes the first time, then 1)
 """
 
 from concurrent.futures import ProcessPoolExecutor
@@ -174,6 +174,8 @@ def main() -> None:
         }
         for n, g in ((n, real[real.check == n]) for n in names)
     ]
+    seen = [f"block {r.block} batch {r.batch + 1} ({r.check})" for r in real.itertuples()
+            if r.status == "warn"]  # fmt: skip
     planted = [
         {
             "fault": text,
@@ -205,6 +207,8 @@ def main() -> None:
         "## Real batches",
         "",
         md_table(pd.DataFrame(quiet)),
+        "",
+        f"Warnings: {', '.join(seen) or 'none'}.",
         "",
         "The ranges for strange numbers come from the train split (the first 75% of these parts), "
         "so blocks 1 and 2 cannot show how often that check warns by mistake.",
