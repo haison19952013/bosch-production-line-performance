@@ -102,6 +102,8 @@ With the best threshold, Kumo looks clearly better. But the Bosch data contains 
 
 Most of Kumo's extra alerts are parts whose copy failed. Kumo has every known failure in its context at prediction time, so it can recognize a copy. A factory would not have that information: in many pairs, the second record did not exist yet when the first part was checked. Our time blocks keep copies on the same side, and there the advantage is not reliable.
 
+The Kaggle score itself is fair: Kumo saw only the files of the competition. It answers how well the model does in the competition, not how well it would predict failures in a factory. The 62% is strong evidence but not proof, because the results of the Kaggle parts are not public. The direct test, removing all training parts that have a copy in the Kaggle file, was not run.
+
 The lesson is wider than this project: **an in-context model can exploit near-duplicates more easily than a tree model, so a random split can flatter it.**
 
 ## 4. Do they find the same failures?
