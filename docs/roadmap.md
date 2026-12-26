@@ -52,9 +52,9 @@ The subtasks sit inside the weeks of [plan.md](plan.md); the exact text, done-wh
 | 8, final | 8.1 sampling methods and Bayesian search (done 24 Dec 2026, replaced the optional extras); 8.2 error analysis (2); 8.3 final fit and the one-shot test (2.5); 8.4 model card and case study (3). Checkpoint 1. | Must except 8.1 (9.5 h) |
 | 8b, product part 1 | 8b.1 shared feature function with parity test (3); 8b.2 train command and bundle (5); 8b.3 batch scorer with validation (3) | Must (11 h) |
 | 8c, product part 2 | 8c.1 synthetic data and CI (4); 8c.2 FastAPI service with parity test (4); 8c.3 architecture note (1) | Must (9 h) |
-| 8d, full product | 8d.1 tracking and registry (4); 8d.2 monitoring library (4); 8d.3 replay with three retraining policies (6); 8d.4 neighbour model in the contract and runbook (6) | If time (20 h) |
+| 8d, full product | 8d.1 tracking and registry (4); 8d.2 monitoring library (4); 8d.3 replay with three retraining policies (6). 8d.4 (neighbour model in the service, runbook) was removed on 26 Dec 2026 | If time (14 h) |
 
-Must items add up to about 53 hours (weeks 6 to 8c, including the submission file), the full product adds about 20 more, and 8.1 up to 2. The model track comes before the product because the product serves the chosen model. If time runs short, drop in this order: 8.1, the second half of 8d, the shrink of 7.3, and the API (8c.2) last. Do the tracking and registry part of 8d before Phase 2 week 11 and the monitoring and replay part before week 15, because the revised weeks 11, 12, 13 and 15 reuse them; if not done by then, that Phase 2 week does it at the original cost.
+Must items add up to about 53 hours (weeks 6 to 8c, including the submission file), the full product adds about 14 more, and 8.1 up to 2. The model track comes before the product because the product serves the chosen model. If time runs short, drop in this order: 8.1, the second half of 8d, the shrink of 7.3, and the API (8c.2) last. Do the tracking and registry part of 8d before Phase 2 week 11 and the monitoring and replay part before week 15, because the revised weeks 11, 12, 13 and 15 reuse them; if not done by then, that Phase 2 week does it at the original cost.
 
 ## 5. Foundation-model comparison (subtask 7.4)
 
