@@ -21,7 +21,7 @@ Known before the run: on these blocks 100 columns gave +0.0032 (4 of 4 blocks) a
 +0.0012 (week 7.4). So the blocks confirm rather than discover; the choice comes from the inner
 parts. Test split never read. Writes docs/results/fewer_columns.md.
 
-Usage: uv run python scripts/experiments/fewer_columns.py   (a few minutes)
+Usage: uv run python scripts/experiments/fewer_columns.py   (about 6 minutes)
 """
 
 from concurrent.futures import ProcessPoolExecutor
@@ -67,7 +67,9 @@ def inner_scores(k: int) -> dict:
     x, y, ids, _, _ = pool_table(tl, train_ids, None)
     when = tl.set_index("Id").loc[ids]
     early, late = inner_time_split(when.t_min.to_numpy(), when.t_max.to_numpy(), delay)
-    columns = filled_columns(x.iloc[early], y[early])  # the later parts must not choose columns
+    codes = [c for c in x.columns if c.startswith("cat_")]
+    # the later parts must not choose columns
+    columns = [*filled_columns(x.iloc[early].drop(columns=codes), y[early]), *codes]
     a, b = x.iloc[early][columns].reset_index(drop=True), x.iloc[late][columns]
     full = fit(a, y[early])
     order = rank_columns(full, len(columns))
