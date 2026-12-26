@@ -42,7 +42,7 @@ A part is scored **when it has reached the final check**, just before the result
 | Input | Parquet files | JSON, up to 1,000 parts |
 | Alert rule | Shifted to the recent failure rate, then 1.96% (needs 10,000 parts or more, and the rate) | Always the plain 1.96% |
 | Reasons per part | No | Top three stations |
-| Speed on the development PC | 1.18 million parts in about 20 s | About 0.2 s for 1 part, 0.24 s for 100 (median) |
+| Speed on the development PC | 1.18 million parts in about 20 s | About 0.2 s for 1 part or 100 parts (median) |
 
 The probabilities are identical. **The alerts can differ**, because one request is too small to be shifted. In the tests on past data the shift changed little: 85.9% against 86.5% of the cost of flagging nothing in the worst period ([alert rule](results/operating_point.md)). For the same reason the service has no "top 1%" rule: that needs a whole batch.
 
@@ -50,17 +50,17 @@ The probabilities are identical. **The alerts can differ**, because one request 
 
 Start it with `uv run python src/api.py --model models/model_s/<version>`. Interactive documentation is at `http://127.0.0.1:8000/docs`.
 
-`POST /v1/score` takes only what was measured. A column that is left out counts as "not measured".
+`POST /v1/score` takes only what was measured. A column that is left out counts as "not measured", which the model reads as "this part skipped the station". So send every value that was measured (about 180 for a typical part): without its S24 values, the riskiest part of one test fell from 54.5% to 0.6%. This example is short on purpose:
 
 ```json
 {"parts": [{"id": 1, "numeric": {"L3_S32_F3850": 0.12}, "categorical": {"L3_S32_F3854": "T2"}}]}
 ```
 
-The answer has the model version, the rule, and one entry per part in the same order. This is a real answer for one of the riskiest Kaggle parts, with rounded numbers:
+The answer has the model version, the rule, and one entry per part in the same order. This is a real answer for one of the riskiest Kaggle parts, with rounded numbers and `received` and `warnings` left out:
 
 ```json
 {
-  "model": "model_s/20261225-004454",
+  "model": "model_s/20261226-023504",
   "rule": "probability >= 1.96%, not shifted: no recent failure rate given",
   "parts": [{
     "id": 46591, "probability": 0.545, "alert": true,
@@ -75,12 +75,15 @@ The answer has the model version, the rule, and one entry per part in the same o
 
 `contribution` is in log-odds. It says what the model used, **not what caused a failure**. Only stations that raised the score are listed. `route flag` can appear instead of a station: it marks parts that visit S32 and skip S33.
 
+`received` counts the measurements, codes and stations of the part. Compare it with what was measured: the service cannot know that something was forgotten. `warnings` lists values that were scored but look wrong.
+
 | Problem in a request | Answer |
 |---|---|
 | Column the model does not know | 422 with its name. Ignoring it would turn a typing mistake into "not measured" |
-| Text instead of a number, infinite or missing number | 422 with the field |
+| Text, `true`, `false`, `null` or an infinite number as a measurement | 422 with the field |
 | Same `id` twice, no parts, more than 1,000 parts | 422 with the reason |
-| Categorical value never seen in training | Scored as missing, the same as in the file scorer |
+| Number far outside the training range (by more than the width of that range) | Scored, with a warning. This happens for 0.055% of the parts in our valid split |
+| Code that is rare or new to the model | Scored as missing, the same as in the file scorer, with a warning |
 
 `GET /health` says that the service is up and which model it holds. `GET /v1/model` lists the training period, prevalence, threshold and known columns.
 

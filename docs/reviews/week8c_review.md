@@ -25,7 +25,7 @@ The model did not change this week. It got automatic tests on GitHub and a web s
 | 8c.3 Architecture note | [architecture.md](../architecture.md) | |
 | Interview answers | **Not done. Yours to do.** | Section 5 |
 
-255 tests pass.
+260 tests pass.
 
 ## 3. Key numbers
 
@@ -33,8 +33,9 @@ The model did not change this week. It got automatic tests on GitHub and a web s
 |---|---|
 | Service against file scorer, 200 real parts | Difference 0, 52 alerts in both |
 | Start of the service with the real model | about 2 s |
-| Answer time, 1 part | median 200 ms, 95% within 207 ms |
-| Answer time, 100 parts | median 239 ms, 95% within 281 ms |
+| Answer time, 1 part | median 207 ms, 95% within 216 ms |
+| Answer time, 100 parts | median 225 ms, 95% within 260 ms |
+| Parts of our valid split that would get a warning | 0.055% (12% if the limit were the training range itself) |
 | First run on GitHub (before the service) | 1 minute; 233 tests passed, 1 skipped because it needs the real data |
 
 The times were measured on this PC with one client, 100 requests each, and include the reasons.
@@ -51,13 +52,15 @@ The times were measured on this PC with one client, 100 requests each, and inclu
 6. **Batch or online for this model?** Batch fits best: the parts reach the final check in large numbers, and the alert rule needs a large batch. The service is for looking at single parts and for other programs.
 7. **Why can the alert differ between file and service?** The file scorer can shift a batch to the recent failure rate. One request is too small for that.
 8. **How do you handle bad input?** Refuse with status 422 and the name of the field. An unknown column is refused too, because otherwise a misspelled name silently counts as "not measured".
-9. **Why is an unknown category value accepted, but an unknown column not?** New codes appear in normal production. A new column name means that the program sending the data is wrong.
-10. **What do the top three stations mean?** They raised the score the most. They do not say what caused a failure.
-11. **Why does one part take almost as long as 100?** Most of the time is fixed cost per request, such as preparing the 767 columns and calling three models, and not work per part. (Likely; the steps were not timed one by one.)
+9. **Why warn about a strange number and not refuse it?** A part with an unusual measurement may be the one worth checking. The model alone would not show it: trees only ask whether a value is above a limit, so 5000 can score the same as 0.12.
+10. **What if a measurement is forgotten?** The model reads it as "skipped the station", and the score is wrong without an error. The service returns how much it received, so the sender can compare.
+11. **Why is an unknown category value accepted, but an unknown column not?** New codes appear in normal production. A new column name means that the program sending the data is wrong.
+12. **What do the top three stations mean?** They raised the score the most. They do not say what caused a failure.
+13. **Why does one part take almost as long as 100?** Most of the time is fixed cost per request, such as preparing the 767 columns and calling three models, and not work per part. (Likely; the steps were not timed one by one.)
 
 ## 5. To do and record (yours)
 
-- **Try the service:** start it, open `http://127.0.0.1:8000/docs`, send the example, then misspell a column and read the answer.
+- **Try the service:** start it, open `http://127.0.0.1:8000/docs`, send the example, then misspell a column, send 5000 as a measurement, and read the answers.
 - **Look at a run:** open the Actions tab on GitHub and read the steps.
 - **Interview, aloud, about 2 minutes each:** "What does your CI run for an ML repo?" and "How would you serve this model, and how do you handle bad input?"
 - **Theory:** testing without the data, and what a CI pipeline for an ML repository runs.
@@ -75,6 +78,8 @@ The times were measured on this PC with one client, 100 requests each, and inclu
 - **Not for a network.** The service has no login and no limit on request size. It listens on this computer only.
 - **No limit on speed was tested:** one client, no parallel requests.
 - **The test tool warns** that `httpx` will be replaced in `starlette`'s test client. It works today.
+- **Only the service warns about strange values.** The file scorer does not yet; monitoring (8d) should count them.
+- **Models saved before 26 Dec 2026** have no value ranges. The file scorer still uses them, the service asks for a new training run.
 - **Results on made-up data say nothing about Bosch.**
 - **Monitoring, registry and retraining over time** come in week 8d.
 - Our test split was not read.
