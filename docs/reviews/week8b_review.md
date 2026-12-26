@@ -8,7 +8,7 @@ This week did not try to improve the model. It turned the working model S from e
 
 | The plan says | Status |
 |---|---|
-| A fresh clone with the documented commands and the local data trains the model and scores a batch | Done. A new clone gave the same model files, byte for byte, and the same 6,505 alerts. It used the installed packages and the finished data files; `uv sync` and `src/build.py` were not run again in the clone |
+| A fresh clone with the documented commands and the local data trains the model and scores a batch | Done. A new clone gave the same model files, byte for byte, and the same 6,505 alerts. It used the installed packages and the finished data files; `uv sync` and `src/build.py` were not run again in the clone. Since 8c.1, GitHub installs everything from zero on each push and runs the steps on made-up data |
 | The parity tests pass | Done, see section 3 |
 | The reproducibility test passes | Done. Two training runs gave identical files. This was checked by hand; it is not an automatic test, because it needs the data and two minutes |
 
