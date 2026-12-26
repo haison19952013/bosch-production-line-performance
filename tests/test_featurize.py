@@ -81,15 +81,18 @@ def test_spec_survives_json():
     assert FeatureSpec.from_json(SPEC.to_json()) == SPEC
 
 
-@pytest.mark.skipif(not (PARQUET / "split.parquet").exists(), reason="needs the local data")
+@pytest.mark.skipif(not (PARQUET / "split.parquet").exists(), reason="needs data files")
 def test_same_features_as_the_training_tables():
-    """Parity on about 2,000 real train and valid parts, many of them failures or special-route."""
+    """Parity on about 2,000 train and valid parts, many of them failures or special-route.
+
+    Uses the real data if it is there; ``test_end_to_end.py`` runs it again on made-up data.
+    """
     counts = counts_with_flag()
     split = pd.read_parquet(PARQUET / "split.parquet")
     allowed = split.Id[split.split != "test"]
     numeric = pq.ParquetFile(PARQUET / "train_numeric.parquet")
     names = [c for c in numeric.schema_arrow.names if c not in ("Id", "Response")]
-    raw = numeric.read_row_group(5).to_pandas()
+    raw = numeric.read_row_group(numeric.num_row_groups // 2).to_pandas()
     raw = raw[raw.Id.isin(allowed)]
     failed = raw[raw.Response == 1].head(300)
     special = raw[raw.Id.isin(counts.index[counts.route_flag == 1])].head(200)
@@ -98,6 +101,7 @@ def test_same_features_as_the_training_tables():
     ids = raw.Id.to_numpy()
 
     columns = ["L1_S24_F1114", "L2_S26_F3099", "L3_S32_F3854"]
+    columns = [c for c in columns if c in pq.read_schema(CATEGORICAL).names]
     levels = fit_category_codes(category_value_counts(ids, columns=columns), min_count=2)
     assert "L3_S32_F3854" in levels
     parts = raw.merge(pd.read_parquet(CATEGORICAL, columns=["Id", *columns]), on="Id")

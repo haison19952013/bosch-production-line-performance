@@ -1,0 +1,35 @@
+# Runs on every push. The real data is not on GitHub: tests that need it are skipped, and
+# tests/test_end_to_end.py builds, trains and scores on made-up data.
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency: # a new push to the same branch stops the older run
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions are pinned to a commit, because a tag can be moved to other code
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install the locked packages
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run --no-sync ruff check src scripts tests
+      - name: Format
+        run: uv run --no-sync ruff format --check src scripts tests
+      - name: Tests
+        run: uv run --no-sync pytest -q --durations=5

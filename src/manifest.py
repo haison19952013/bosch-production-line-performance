@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
-from src.my_dirs import DOCS_DATA, PARQUET
+from src.my_dirs import DATA_MANIFEST as MANIFEST
+from src.my_dirs import PARQUET
 
-MANIFEST = DOCS_DATA / "data_manifest.json"
 TRAINING_FILES = (
     "train_numeric.parquet",
     "train_categorical.parquet",
