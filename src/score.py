@@ -1,10 +1,11 @@
 """Score a file of new parts with a saved model: a probability and an alert for each part.
 
 Usage:
-    uv run python src/score.py --model models/model_s/<version> \\
-        --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet \\
+    uv run python src/score.py --parts data/parquet/test_numeric.parquet \\
+        data/parquet/test_categorical.parquet \\
         --out data/scores/new_parts.parquet --results results.parquet
 
+The model is the one in use (src/registry.py); ``--model <folder>`` chooses another.
 ``--parts`` takes one or more Parquet files that share ``Id``. ``--results`` is a file of parts
 whose final check is known (``Id``, ``Response``, ``t_max``); the failure rate of the last 100,000
 of them is the recent failure rate. ``--recent-rate 0.0058`` gives that number directly. Without
@@ -26,6 +27,8 @@ import pandas as pd
 from src.features.parts import BadPartsError, iter_parts, read_results
 from src.model.bundle import Bundle, load_bundle
 from src.model.operating_point import alerts, recent_failure_rate
+from src.model.registry import RegistryError, model_folder
+from src.my_dirs import MODELS
 
 
 def score_files(paths: list[Path], bundle: Bundle, recent_rate: float | None) -> pd.DataFrame:
@@ -58,7 +61,7 @@ def write_scores(scores: pd.DataFrame, out: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python src/score.py", description=__doc__.splitlines()[0])
-    ap.add_argument("--model", type=Path, required=True, help="folder written by src/train.py")
+    ap.add_argument("--model", type=Path, help="saved model (default: the one in use)")
     ap.add_argument("--parts", type=Path, nargs="+", required=True, help="Parquet files of parts")
     ap.add_argument("--out", type=Path, required=True, help="Parquet file to write")
     recent = ap.add_mutually_exclusive_group()
@@ -73,16 +76,14 @@ def main() -> None:
         sys.exit("error: --out is one of the input files")
     if args.out.exists() and not args.overwrite:
         sys.exit(f"error: {args.out} exists; pass --overwrite to replace it")
-    if not (args.model / "metadata.json").is_file():
-        sys.exit(f"error: {args.model} is not a saved model")
     try:
-        bundle, rate = load_bundle(args.model), args.recent_rate
+        bundle, rate = load_bundle(model_folder(MODELS, args.model)), args.recent_rate
         if args.results:
             rate = recent_failure_rate(read_results(args.results), bundle.alert["recent_parts"])
             if not 0 < rate < 1:
                 raise BadPartsError(f"{args.results}: a failure rate of {rate:.0%} cannot be used")
         scores = score_files(args.parts, bundle, rate)
-    except BadPartsError as e:
+    except (BadPartsError, RegistryError) as e:
         sys.exit(f"error: {e}")
     write_scores(scores, args.out)
     print(f"{len(scores):,} parts, {scores.alert.sum():,} alerts ({time.time() - start:.0f}s)")

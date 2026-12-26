@@ -1,11 +1,14 @@
 """A small web service that scores parts one request at a time with a saved model.
 
 Usage:
-    uv run python src/api.py --model models/model_s/<version>      # http://127.0.0.1:8000/docs
+    uv run python src/api.py      # http://127.0.0.1:8000/docs
 
     GET  /health     is the service up, and with which model
     GET  /v1/model   what the model was trained on, its alert rule and the columns it knows
     POST /v1/score   probability, alert and the stations that raised the score, per part
+
+The model is the one in use at the start (src/registry.py), so restart the service after a change;
+``--model <folder>`` chooses another.
 
 A part holds only what was measured. Bad input gets status 422 and the name of the field; a column
 the model does not know is refused, because a misspelled one would count as "not measured". A value
@@ -33,6 +36,8 @@ from src.features.parts import BadPartsError, parts_from_records, strange_values
 from src.model.bundle import Bundle, load_bundle
 from src.model.explain import station_contributions, top_stations
 from src.model.operating_point import alerts
+from src.model.registry import model_folder
+from src.my_dirs import MODELS
 
 MAX_PARTS = 1_000  # per request; larger batches belong in src/score.py
 
@@ -198,13 +203,11 @@ def create_app(bundle: Bundle) -> FastAPI:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python src/api.py", description=__doc__.splitlines()[0])
-    ap.add_argument("--model", type=Path, required=True, help="folder written by src/train.py")
+    ap.add_argument("--model", type=Path, help="saved model (default: the one in use)")
     ap.add_argument("--port", type=int, default=8000)
     args = ap.parse_args()
-    if not (args.model / "metadata.json").is_file():
-        sys.exit(f"error: {args.model} is not a saved model")
     try:
-        app = create_app(load_bundle(args.model))
+        app = create_app(load_bundle(model_folder(MODELS, args.model)))
     except ValueError as e:
         sys.exit(f"error: {e}")
     uvicorn.run(app, host="127.0.0.1", port=args.port)

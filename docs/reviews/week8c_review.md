@@ -81,7 +81,7 @@ The times were measured on this PC with one client, 100 requests each, and inclu
 - **The file scorer does not warn about strange values.** Since 8d.2, `src/monitor.py` counts them for a batch.
 - **Models saved before 26 Dec 2026** have no value ranges. The file scorer still uses them, the service asks for a new training run.
 - **Results on made-up data say nothing about Bosch.**
-- **Monitoring, registry and retraining over time** come in week 8d.
+- **Monitoring, registry and retraining over time** came in week 8d.
 - Our test split was not read.
 
 ## 8. Rebuild from scratch

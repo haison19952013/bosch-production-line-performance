@@ -83,7 +83,7 @@ This week did not try to improve the model. It turned the working model S from e
 - **No timestamp check.** The plan wanted `t_max` not before `t_min`. S uses no timestamps, so the scorer does not ask for them.
 - **The 702 raw columns** were chosen by fill rate on our train split, not again for each training period.
 - **The old experiment scripts were not rerun** after the refactor. Their imports are checked and the moved code is identical.
-- **You choose the model folder by hand.** A registry that names the current model comes in 8d.
+- **You choose the model folder by hand.** Since 8d.1, `src/registry.py` names the model in use.
 - Our test split was not read.
 
 ## 8. Rebuild from scratch

@@ -11,9 +11,10 @@ flowchart TD
     config[config.json] --> train
     manifest[data_manifest.json<br/>checksums] --> train
     train --> bundle[(models/model_s/version<br/>model, column list, alert rule, metadata)]
-    bundle --> score[src/score.py<br/>files of parts]
-    bundle --> monitor[src/monitor.py<br/>checks]
-    bundle --> api[src/api.py<br/>single requests]
+    bundle --> registry[src/registry.py<br/>which model is in use]
+    registry --> score[src/score.py<br/>files of parts]
+    registry --> monitor[src/monitor.py<br/>checks]
+    registry --> api[src/api.py<br/>single requests]
     feature{{build_features}} -.same code.-> score
     feature -.same code.-> api
     feature -.parity test.-> train
@@ -30,6 +31,7 @@ flowchart TD
 | `config.json` | All settings of S: training, XGBoost, alert rule |
 | [src/build.py](../src/build.py) | Makes the time split and the feature tables from the Parquet files |
 | [src/train.py](../src/train.py) | Fits S and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
+| [src/registry.py](../src/registry.py) | Says which saved model is in use, and goes back to the one before |
 | [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of S. Reads nothing but the part's own row |
 | [src/score.py](../src/score.py) | Scores files. Can shift the scores to the recent failure rate |
 | [src/monitor.py](../src/monitor.py) | Compares a batch with the training period, and scores with known results |
@@ -54,7 +56,7 @@ The probabilities are identical. **The alerts can differ**, because one request 
 
 ## The service
 
-Start it with `uv run python src/api.py --model models/model_s/<version>`. Interactive documentation is at `http://127.0.0.1:8000/docs`.
+Start it with `uv run python src/api.py`. It loads the model in use (see [Changing the model](#changing-the-model)). Interactive documentation is at `http://127.0.0.1:8000/docs`.
 
 `POST /v1/score` takes only what was measured. A column that is left out counts as "not measured", which the model reads as "this part skipped the station". So send every value that was measured (about 180 for a typical part): without its S24 values, the riskiest part of one test fell from 54.5% to 0.6%. This example is short on purpose:
 
@@ -134,6 +136,37 @@ Details: [monitoring_check.md](results/monitoring_check.md).
 
 Nothing in this repository retrains by itself: this is the recommended way to run it. Details: [replay.md](results/replay.md).
 
+## Changing the model
+
+`src/train.py` only saves a model. It is used after it has been promoted:
+
+```
+uv run python src/train.py
+uv run python src/registry.py list
+uv run python src/registry.py promote model_s/<version> --reason "new batch" --parts <numeric file> <categorical file>
+```
+
+Then restart the service. If the new model causes trouble, go back and restart again:
+
+```
+uv run python src/registry.py rollback --reason "too many false alarms"
+```
+
+`models/registry.json` holds the model in use, the earlier ones, and a log of every change with its reason and checks. A second rollback goes one model further back, not forward to the bad one.
+
+`promote` scores the given parts with both models and stops when the new one looks broken:
+
+| Check | Stops when |
+|---|---|
+| Files | A file is missing or was changed, or the model uses features that are not allowed. `--force` does not skip this |
+| Code | The model was trained with uncommitted changes, so it cannot be made again |
+| Riskiest 1% of the parts | The two models share less than 10% of them. Chance gives 1% |
+| Mean probability | It differs by a factor of more than 2.5 |
+
+On 40 past models these checks stopped every model that was broken on purpose (mixed-up rows, swapped labels, wrong probability correction) and no healthy one up to 20 batches newer. After a longer gap they stopped 11 of 190 healthy models, because failures had become rarer. Look at the reason, then use `--force`. Details: [promotion_check.md](results/promotion_check.md).
+
+**The checks do not say which model is better.** That is on purpose: waiting for proof cost more than it saved (see above). A somewhat worse model passes, and the monitor has to notice it later.
+
 ## How it is tested
 
 GitHub runs lint, format and all tests on every push ([ci.yml](../.github/workflows/ci.yml)). The real data is private, so [src/synthetic.py](../src/synthetic.py) makes parts with the same column names and one hidden risky route. The test builds, trains, scores a file, starts the service, and restarts it. The scores of the service must equal those of the file exactly.
@@ -142,6 +175,6 @@ GitHub runs lint, format and all tests on every push ([ci.yml](../.github/workfl
 
 - **Not deployed.** The service has no login, no encryption and no limit on request size, and listens on the local computer only.
 - **Nothing runs the monitor for you.** It is a command: someone, or a scheduler, has to start it and read the warnings.
-- **No registry yet** (week 8d): you choose the model folder by hand, and a new model needs a restart.
+- **A new model needs a restart** of the service. The registry is a file on one computer, made for one person at a time.
 - **Requests are not stored**, so they cannot be compared with later results.
 - **One part, one row.** Features that need other parts, such as copies of the same part, are not possible here and are kept out of S on purpose.

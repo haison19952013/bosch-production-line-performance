@@ -37,13 +37,14 @@ def run(folder, *args) -> str:
 
 
 @contextmanager
-def service(model):
-    """The running service, started as a user does, on a free port."""
+def service(folder):
+    """The running service with the model in use, started as a user does, on a free port."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    command = [sys.executable, "src/api.py", "--model", str(model), "--port", str(port)]
-    process = subprocess.Popen(command, cwd=ROOT, stderr=subprocess.DEVNULL)
+    command = [sys.executable, "src/api.py", "--port", str(port)]
+    env = {**os.environ, "BOSCH_DATA": str(folder)}
+    process = subprocess.Popen(command, cwd=ROOT, env=env, stderr=subprocess.DEVNULL)
     try:
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30) as client:
             for _ in range(120):
@@ -76,11 +77,14 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
     parity = "tests/test_featurize.py::test_same_features_as_the_training_tables"
     assert "1 passed" in run(folder, "-m", "pytest", "-q", parity)  # training and scoring agree
     run(folder, "src/manifest.py", "--write")
-    run(folder, "src/train.py", "--out", folder / "models", "--allow-dirty")
+    run(folder, "src/train.py", "--allow-dirty")
     (model,) = (folder / "models" / "model_s").iterdir()
+    first = f"model_s/{model.name}"  # --force: the code may have uncommitted changes during a test
+    promote = ["src/registry.py", "promote", "--force", "--reason", "test"]
+    assert f"in use: {first}" in run(folder, *promote, first)
     files = [folder / "parquet" / f"test_{n}.parquet" for n in ("numeric", "categorical")]
     out = folder / "scores.parquet"
-    score = ["src/score.py", "--model", model, "--parts", *files, "--out", out]
+    score = ["src/score.py", "--parts", *files, "--out", out]
     printed = run(folder, *score, "--recent-rate", 0.025)
     assert "shifted to a failure rate of 2.500%" in printed
 
@@ -100,7 +104,7 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
     printed = run(folder, *score, "--results", results, "--overwrite")
     assert f"shifted to a failure rate of {y.mean():.3%}" in printed
     report = folder / "report.json"
-    monitor = ["src/monitor.py", "--model", model, "--parts", *files, "--scores", out]
+    monitor = ["src/monitor.py", "--parts", *files, "--scores", out]
     printed = run(folder, *monitor, "--results", results, "--out", report)
     status = {c["name"]: c["status"] for c in json.loads(report.read_text())["checks"]}
     assert status.pop("real against predicted failures") == "ok"
@@ -108,14 +112,27 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
     assert set(status.values()) == {"skipped"}  # one training batch does not show what is usual
     assert f"recent failure rate: {y.mean():.3%}" in printed and "0 warnings" in printed
 
-    # the service gives exactly the scores of the file, also after a restart
+    # the service gives exactly the scores of the file; after a promotion and a restart it holds the
+    # new model, and after a rollback and a restart the first one again
+    run(folder, "src/train.py", "--window", "fold 4", "--allow-dirty")
+    (second,) = {f"model_s/{p.name}" for p in model.parent.iterdir()} - {first}
     body = as_request(numeric.head(200), pd.read_parquet(files[1]).head(200))
-    for _ in range(2):
-        with service(model) as client:
-            assert client.get("/health").json()["status"] == "ok"
+    same = {}
+    steps = [
+        (None, first),
+        ([*promote, second, "--parts", *files], second),
+        (["src/registry.py", "rollback", "--reason", "test"], first),
+    ]
+    for step, expected in steps:
+        if step:
+            assert f"in use: {expected}" in run(folder, *step)
+        with service(folder) as client:
+            assert client.get("/health").json() == {"status": "ok", "model": expected}
             answer = client.post("/v1/score", json=body).json()["parts"]
         assert [p["id"] for p in answer] == scores.Id.head(200).tolist()
-        assert [p["probability"] for p in answer] == scores.probability.head(200).tolist()
+        found = [p["probability"] for p in answer]
+        same[expected] = found == scores.probability.head(200).tolist()
+    assert same == {first: True, second: False}
 
 
 def test_made_up_data_never_replaces_other_data(tmp_path):
