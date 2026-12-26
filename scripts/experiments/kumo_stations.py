@@ -129,6 +129,10 @@ def report() -> None:
         f"Shared among the five most important stations: {len(top['Kumo'] & top['XGB'])} of 5 "
         f"({', '.join(sorted(top['Kumo'] & top['XGB']))}).",
         "",
+        "In block 3 the single Kumo draw ranks poorly before any shuffling, so its falls there say "
+        "little. It catches as many failures in the riskiest 1% as XGB-100, but most of the other "
+        "parts there visited L1_S24, whose burst of failures came earlier. Read blocks 1, 2 and 4.",
+        "",
         "One shuffle per station and a sample of the passes, so small falls are noise. A station "
         "can look unimportant because another one carries the same information. The columns were "
         "chosen by XGBoost. This describes the models, not the causes of failures.",
