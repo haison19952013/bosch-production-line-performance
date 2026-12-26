@@ -8,13 +8,13 @@ Usage:
 
 The run stops when a data file differs from docs/data/data_manifest.json, when a part of our own
 test split would be used, or when the code has uncommitted changes (the saved commit would not
-describe the code that ran).
+describe the code that ran). A finished run is added to the list that src/runs.py shows.
 """
 
 import argparse
 import hashlib
+import json
 import platform
-import subprocess
 import time
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -27,7 +27,7 @@ from src.config import CONFIG_FILE, load_config
 from src.features.featurize import FeatureSpec, build_features
 from src.features.parts import iter_parts
 from src.features.tables import CATEGORICAL, value_ranges
-from src.manifest import TRAINING_FILES, check, sha256_json
+from src.manifest import TRAINING_FILES, check, code_state, sha256_json
 from src.model.bundle import Bundle, save_bundle
 from src.model.calibration import theory_threshold
 from src.model.monitoring import (
@@ -37,6 +37,7 @@ from src.model.monitoring import (
     fit_edges,
     station_columns,
 )
+from src.model.tracking import TRAINING, log_run
 from src.model.working_model import WorkingModel, category_candidates, fit, load_training
 from src.my_dirs import MODELS, PARQUET, ROOT
 from src.splits import assert_no_test, load_timeline, pool_positions, rolling_folds
@@ -57,17 +58,12 @@ def window_positions(tl: pd.DataFrame, window: str) -> np.ndarray:
     return pos
 
 
-def git(*args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
-    return done.stdout.strip()
-
-
 def code_version(allow_dirty: bool) -> dict:
     """Commit and whether there are uncommitted changes, which stop the run by default."""
-    dirty = bool(git("status", "--porcelain"))
-    if dirty and not allow_dirty:
+    code = code_state()
+    if code["dirty"] and not allow_dirty:
         raise SystemExit("uncommitted changes: commit them first, or pass --allow-dirty")
-    return {"commit": git("rev-parse", "HEAD"), "dirty": dirty}
+    return code
 
 
 def make_reference(
@@ -137,6 +133,20 @@ def train(config: dict, out: Path, code: dict) -> Path:
     return save_bundle(folder, Bundle(model, spec, rule, metadata, value_ranges(), reference))
 
 
+def add_to_runs(folder: Path, start: float, end: float) -> None:
+    """Add the saved model to the list of runs. How good it is, is not known at this point."""
+    saved = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+    facts = {k: saved["training"][k] for k in ("parts", "failures", "prevalence")}
+    tags = {
+        **saved["code"],
+        "model": f"{saved['name']}/{saved['version']}",
+        "folder": folder,
+        "training_ids_sha256": saved["training"]["ids_sha256"],
+        "config_sha256": saved["config_sha256"],
+    }
+    log_run(TRAINING, saved["version"], saved["config"], facts, tags, start, end)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python src/train.py", description=__doc__.splitlines()[0])
     ap.add_argument("--config", type=Path, default=CONFIG_FILE)
@@ -149,7 +159,9 @@ def main() -> None:
         config["training"]["window"] = args.window
     start = time.time()
     folder = train(config, args.out, code_version(args.allow_dirty))
-    print(f"saved {folder} ({time.time() - start:.0f}s)")
+    end = time.time()
+    print(f"saved {folder} ({end - start:.0f}s)")
+    add_to_runs(folder, start, end)
 
 
 if __name__ == "__main__":

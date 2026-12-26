@@ -8,6 +8,7 @@ dependencies = [
     "imbalanced-learn>=0.14.2",
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
+    "mlflow>=3.19.0",
     "optuna>=5.1.0",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
