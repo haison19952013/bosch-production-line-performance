@@ -8,7 +8,9 @@ Usage:
     POST /v1/score   probability, alert and the stations that raised the score, per part
 
 A part holds only what was measured. Bad input gets status 422 and the name of the field; a column
-the model does not know is refused, because a misspelled one would count as "not measured".
+the model does not know is refused, because a misspelled one would count as "not measured". A value
+that looks wrong is scored with a warning. The answer also counts what was received, because the
+service cannot know that a measurement was forgotten.
 
 The alert here is always ``probability >= threshold``. The shift to the recent failure rate needs a
 large batch, so use src/score.py for that. The service listens on this computer only and has no
@@ -18,20 +20,31 @@ login: do not open it to a network as it is.
 import argparse
 import sys
 from pathlib import Path
+from typing import Annotated
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, FiniteFloat
 
 from src.features.featurize import build_features
-from src.features.parts import BadPartsError, parts_from_records, unknown_columns
+from src.features.parts import BadPartsError, parts_from_records, strange_values, unknown_columns
 from src.model.bundle import Bundle, load_bundle
 from src.model.explain import station_contributions, top_stations
 from src.model.operating_point import alerts
 
 MAX_PARTS = 1_000  # per request; larger batches belong in src/score.py
+
+
+def not_yes_or_no(value):
+    """Python reads ``true`` as 1, which would look like a real measurement."""
+    if isinstance(value, bool):
+        raise ValueError("a measurement is a number, not true or false")
+    return value
+
+
+Measurement = Annotated[FiniteFloat, BeforeValidator(not_yes_or_no)]
 
 
 class Part(BaseModel):
@@ -46,7 +59,7 @@ class Part(BaseModel):
         },
     )
     id: int
-    numeric: dict[str, FiniteFloat] = {}
+    numeric: dict[str, Measurement] = {}
     categorical: dict[str, str] = {}
 
 
@@ -60,11 +73,24 @@ class Station(BaseModel):
     contribution: float = Field(description="how much it raised the score, in log-odds")
 
 
+class Received(BaseModel):
+    measurements: int
+    codes: int
+    stations: int = Field(description="stations with at least one measurement")
+
+
+class StrangeValue(BaseModel):
+    column: str
+    message: str
+
+
 class PartScore(BaseModel):
     id: int
     probability: float
     alert: bool
     top_stations: list[Station] = Field(description="what the model used, not a cause of failure")
+    received: Received = Field(description="compare it with what was measured")
+    warnings: list[StrangeValue] = Field(description="values that were scored but look wrong")
 
 
 class ScoreResponse(BaseModel):
@@ -92,6 +118,8 @@ class ModelInfo(BaseModel):
 
 def create_app(bundle: Bundle) -> FastAPI:
     """The service for one loaded model."""
+    if not bundle.ranges:
+        raise ValueError("this model was saved without value ranges; run src/train.py again")
     app = FastAPI(title="Bosch part failure scores", version="1")
     meta, spec = bundle.metadata, bundle.spec
     name = f"{meta['name']}/{meta['version']}"
@@ -139,6 +167,7 @@ def create_app(bundle: Bundle) -> FastAPI:
         x = build_features(raw, spec)
         probability, flag, rule = alerts(bundle.model.predict(x), bundle.alert["threshold"])
         reasons = top_stations(station_contributions(bundle.model, x))
+        stations = (x.filter(like="cnt_L") > 0).sum(axis=1)
         return ScoreResponse(
             model=name,
             rule=rule,
@@ -148,8 +177,19 @@ def create_app(bundle: Bundle) -> FastAPI:
                     probability=p,
                     alert=f,
                     top_stations=[Station(station=s, contribution=c) for s, c in why],
+                    received=Received(
+                        measurements=len(part.numeric), codes=len(part.categorical), stations=n
+                    ),
+                    warnings=[
+                        StrangeValue(column=c, message=m)
+                        for c, m in strange_values(
+                            part.numeric, part.categorical, spec, bundle.ranges
+                        )
+                    ],
                 )
-                for part, p, f, why in zip(request.parts, probability, flag, reasons, strict=True)
+                for part, p, f, why, n in zip(
+                    request.parts, probability, flag, reasons, stations, strict=True
+                )
             ],
         )
 
@@ -163,7 +203,11 @@ def main() -> None:
     args = ap.parse_args()
     if not (args.model / "metadata.json").is_file():
         sys.exit(f"error: {args.model} is not a saved model")
-    uvicorn.run(create_app(load_bundle(args.model)), host="127.0.0.1", port=args.port)
+    try:
+        app = create_app(load_bundle(args.model))
+    except ValueError as e:
+        sys.exit(f"error: {e}")
+    uvicorn.run(app, host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":

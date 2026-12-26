@@ -146,3 +146,22 @@ def parts_from_records(records: list[tuple[int, dict, dict]], spec: FeatureSpec)
     numbers = pd.DataFrame(x, columns=spec.numeric_columns)
     text = pd.DataFrame(codes, index=numbers.index, dtype="str")
     return pd.concat([pd.Series(ids, name="Id"), numbers, text], axis=1)
+
+
+def strange_values(
+    numeric: dict, categorical: dict, spec: FeatureSpec, ranges: dict[str, list[float]]
+) -> list[tuple[str, str]]:
+    """(column, reason) for values of one record that can be scored but look wrong.
+
+    A number is strange when it lies further outside the training range than that range is wide.
+    Warning at the range itself would hit 12% of the valid parts; this limit hits 0.055%.
+    """
+    out = []
+    for c, v in numeric.items():
+        low, high = ranges[c]
+        if not low - (high - low) <= v <= high + (high - low):
+            out.append((c, f"{v:g} is far outside the training range ({low:g} to {high:g})"))
+    for c, v in categorical.items():
+        if v not in spec.category_levels[c]:
+            out.append((c, f"code {v!r} is rare or new to the model and counts as not measured"))
+    return out

@@ -2,13 +2,15 @@
 
 model_seed<k>.ubj   one XGBoost model per seed, in XGBoost's own format (no pickle)
 feature_spec.json   columns and categorical levels for ``build_features``
+ranges.json         smallest and largest training value per numeric column, to warn about
+                    strange input (missing in models saved before 2026-12-26)
 scoring.json        probability correction and alert rule
 metadata.json       code version, config, data and part checksums, library versions, and the
                     SHA-256 of the files above, which ``load_bundle`` checks
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +28,7 @@ class Bundle:
     spec: FeatureSpec
     alert: dict  # threshold, cost_false_alarm, cost_miss, recent_parts
     metadata: dict
+    ranges: dict[str, list[float]] = field(default_factory=dict)
 
     def predict(self, parts: pd.DataFrame) -> np.ndarray:
         """Failure probability of raw parts, before any shift to the recent failure rate."""
@@ -53,6 +56,8 @@ def save_bundle(folder: Path, bundle: Bundle) -> Path:
         part / "scoring.json",
         {"models": names, "pass_share": bundle.model.pass_share, "alert": bundle.alert},
     )
+    if bundle.ranges:
+        _write_json(part / "ranges.json", bundle.ranges)
     files = {p.name: sha256_file(p) for p in sorted(part.iterdir())}
     _write_json(part / "metadata.json", {**bundle.metadata, "files": files})
     part.rename(folder)
@@ -72,4 +77,8 @@ def load_bundle(folder: Path) -> Bundle:
         m.load_model(folder / name)
         models.append(m)
     spec = FeatureSpec.from_json((folder / "feature_spec.json").read_text(encoding="utf-8"))
-    return Bundle(WorkingModel(models, scoring["pass_share"]), spec, scoring["alert"], metadata)
+    ranges = {}
+    if "ranges.json" in metadata["files"]:
+        ranges = json.loads((folder / "ranges.json").read_text(encoding="utf-8"))
+    model = WorkingModel(models, scoring["pass_share"])
+    return Bundle(model, spec, scoring["alert"], metadata, ranges)

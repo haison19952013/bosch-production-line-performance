@@ -27,6 +27,16 @@ def kept_columns() -> list[str]:
     return sel.loc[sel.keep, "column"].tolist()
 
 
+def value_ranges() -> dict[str, list[float]]:
+    """Smallest and largest value of every numeric column in the train split.
+
+    Only used to warn about strange input, never as a feature.
+    """
+    sel = pd.read_csv(DOCS_DATA / "selected_columns.csv")
+    rows = zip(sel.column, sel.train_min, sel.train_max, strict=True)
+    return {c: [float(low), float(high)] for c, low, high in rows}
+
+
 def raw_numeric_columns() -> list[str]:
     """Every numeric measurement column, in the order of the raw file."""
     names = pq.read_schema(PARQUET / "train_numeric.parquet").names

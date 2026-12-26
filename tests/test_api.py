@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -27,12 +29,19 @@ def bundle():
         "config": CONFIG,
         "training": {"parts": n, "failures": int(y.sum()), "prevalence": float(y.mean())},
     }
-    return Bundle(fit(build_features(raw, SPEC), y, seeds=(0,)), SPEC, {"threshold": 0.0196}, meta)
+    model = fit(build_features(raw, SPEC), y, seeds=(0,))
+    return Bundle(model, SPEC, {"threshold": 0.0196}, meta, {c: [-3.0, 3.0] for c in NUMERIC})
 
 
 @pytest.fixture(scope="module")
 def client(bundle):
     return TestClient(create_app(bundle))
+
+
+def score(client, part: dict) -> dict:
+    answer = client.post("/v1/score", json={"parts": [part]})
+    assert answer.status_code == 200, answer.text
+    return answer.json()["parts"][0]
 
 
 def errors(client, body, status=422) -> list[dict]:
@@ -61,9 +70,38 @@ def test_score_gives_probability_alert_and_reason(client):
 
 def test_a_code_never_seen_in_training_counts_as_missing(client):
     part = {"id": 1, "numeric": {"L3_S32_F2": 0.1}}
-    known = client.post("/v1/score", json={"parts": [part]}).json()
-    new = client.post("/v1/score", json={"parts": [{**part, "categorical": {"L3_S32_F9": "T99"}}]})
-    assert new.json() == known
+    known = score(client, part)
+    new = score(client, {**part, "categorical": {"L3_S32_F9": "T99"}})
+    assert new["probability"] == known["probability"] and known["warnings"] == []
+    (warning,) = new["warnings"]
+    assert warning["column"] == "L3_S32_F9" and "'T99'" in warning["message"]
+
+
+def test_a_value_far_outside_the_training_range_is_scored_with_a_warning(client):
+    # the range is -3 to 3, so 9 is one range width outside: the last value without a warning
+    assert score(client, {"id": 1, "numeric": {"L0_S1_F1": 9, "L3_S32_F2": -9}})["warnings"] == []
+    answer = score(client, {"id": 1, "numeric": {"L0_S1_F1": 5000, "L3_S32_F2": 0.1}})
+    assert 0 < answer["probability"] < 1
+    (warning,) = answer["warnings"]
+    assert warning["column"] == "L0_S1_F1"
+    assert warning["message"] == "5000 is far outside the training range (-3 to 3)"
+
+
+def test_the_answer_counts_what_was_received(client):
+    part = {"id": 1, "numeric": {"L0_S1_F1": 0, "L3_S32_F2": 1}, "categorical": {"L3_S32_F9": "T1"}}
+    assert score(client, part)["received"] == {"measurements": 2, "codes": 1, "stations": 2}
+    assert score(client, {"id": 1})["received"] == {"measurements": 0, "codes": 0, "stations": 0}
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_yes_or_no_is_not_a_measurement(client, value):
+    (e,) = errors(client, {"parts": [{"id": 1, "numeric": {"L0_S1_F1": value}}]})
+    assert e["loc"][-1] == "L0_S1_F1" and "not true or false" in e["msg"]
+
+
+def test_a_model_without_ranges_is_refused(bundle):
+    with pytest.raises(ValueError, match="without value ranges"):
+        create_app(replace(bundle, ranges={}))
 
 
 def test_bad_input_names_the_field(client):
