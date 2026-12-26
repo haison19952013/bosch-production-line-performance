@@ -41,9 +41,9 @@ def rank_columns(model: WorkingModel, k: int) -> list[str]:
 
 
 def pool_table(
-    tl: pd.DataFrame, train_ids: np.ndarray, k: int
+    tl: pd.DataFrame, train_ids: np.ndarray, k: int | None
 ) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, dict[str, list], int]:
-    """The parts a context is drawn from, with the ``k`` best columns for them.
+    """The parts a context is drawn from, with the ``k`` best columns for them (None: every column).
 
     Every failure and ``POOL_PCT`` % of the passes among ``train_ids``. Returns the table, the
     labels, the Ids, the levels of all categorical columns and the number of columns offered.
@@ -54,7 +54,8 @@ def pool_table(
     levels = fit_category_codes(category_value_counts(train_ids, columns=category_candidates(tl)))
     x = x[filled_columns(x, y)]
     x = pd.concat([x, load_category_codes(ids, levels)], axis=1)
-    return x[rank_columns(fit(x, y), k)].copy(), y, ids, levels, x.shape[1]
+    best = x if k is None else x[rank_columns(fit(x, y), k)].copy()
+    return best, y, ids, levels, x.shape[1]
 
 
 def draw_context(y: np.ndarray, size: int, seed: int) -> tuple[np.ndarray, float]:
