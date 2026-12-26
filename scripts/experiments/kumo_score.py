@@ -25,6 +25,7 @@ Usage:
     uv run --script scripts/experiments/kumo_score.py check --size small --context 1000 --query 1000
     uv run --script scripts/experiments/kumo_score.py check --size large
     uv run --script scripts/experiments/kumo_score.py run --size large --draws 8
+    uv run --script scripts/experiments/kumo_score.py stations
 
 ``check`` uses training parts of fold 1 only. ``run`` saves each draw, so a stopped run continues.
 The probabilities are those of the context, not yet corrected for its extra failures.
@@ -50,14 +51,14 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 CHUNK = 1_000  # questions per call
 
 
-def load(data: Path, fold: int, with_query: bool) -> tuple[sdm.TableTensor, dict, int]:
+def load(data: Path, fold: int, questions: str | None) -> tuple[sdm.TableTensor, dict, int]:
     """Pool and questions of a fold as one table, so that codes get the same number in both."""
     folder = data / f"fold_{fold}"
     info = json.loads((folder / "info.json").read_text(encoding="utf-8"))
     pool = pd.read_parquet(folder / "pool.parquet")
     n = len(pool)
-    if with_query:
-        pool = pd.concat([pool, pd.read_parquet(folder / "query.parquet")], ignore_index=True)
+    if questions:
+        pool = pd.concat([pool, pd.read_parquet(folder / questions)], ignore_index=True)
     pool["Response"] = pool.Response.fillna(0).astype("int64")  # questions: never read again
     codes = set(info["categorical"])
     for c in info["columns"]:
@@ -128,7 +129,7 @@ def average_precision(y: np.ndarray, p: np.ndarray) -> float:
 
 
 def check(args: argparse.Namespace, data: Path) -> None:
-    table, info, n = load(data, 1, with_query=False)
+    table, info, n = load(data, 1, None)
     sets = np.load(data / "fold_1" / "check.npz")
     y = pd.read_parquet(data / "fold_1" / "pool.parquet", columns=["Response"]).Response.to_numpy()
     context, query = sets["context"], sets["query"][: args.query]
@@ -156,7 +157,7 @@ def run(args: argparse.Namespace, data: Path) -> None:
         files = [folder / f"kumo_{args.size}_draw_{d}.npz" for d in range(args.draws)]
         if all(f.exists() for f in files):
             continue
-        table, info, n = load(data, fold, with_query=True)
+        table, info, n = load(data, fold, "query.parquet")
         draws = np.load(folder / "draws.npy")
         for d, file in enumerate(files):
             if file.exists():
@@ -168,9 +169,21 @@ def run(args: argparse.Namespace, data: Path) -> None:
             print(f"fold {fold}, draw {d}: {cost}", flush=True)
 
 
+def stations(args: argparse.Namespace, data: Path) -> None:
+    """The shuffled parts of kumo_stations.py, with the context of draw 0."""
+    model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
+    for fold in range(1, 5):
+        folder = data / f"fold_{fold}"
+        table, _, n = load(data, fold, "stations_query.parquet")
+        context = np.load(folder / "draws.npy")[0]
+        p, cost = score(model, table, context, np.arange(n, len(table)), 0)
+        np.savez(folder / "stations_kumo.npz", p=p)
+        print(f"fold {fold}: {len(p):,} rows, {cost}", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("what", choices=["check", "run"])
+    ap.add_argument("what", choices=["check", "run", "stations"])
     ap.add_argument("--size", choices=["small", "medium", "large"], default="large")
     ap.add_argument("--draws", type=int, default=1)
     ap.add_argument("--columns", type=int, default=100, help="as in kumo_prepare.py")
@@ -178,7 +191,7 @@ def main() -> None:
     ap.add_argument("--query", type=int, default=4_096, help="only for check")
     args = ap.parse_args()
     data = PARQUET / ("kumo" if args.columns == 100 else f"kumo_{args.columns}")
-    (check if args.what == "check" else run)(args, data)
+    {"check": check, "run": run, "stations": stations}[args.what](args, data)
 
 
 if __name__ == "__main__":
