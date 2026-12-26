@@ -48,7 +48,7 @@ The subtasks sit inside the weeks of [plan.md](plan.md); the exact text, done-wh
 | Week | Subtasks (hours) | Priority |
 |---|---|---|
 | 6, validation | 6.1 rolling folds and the test guard (3); 6.2 categorical columns (2); 6.3 neighbour benchmark and risk 11 evidence (3); 6.4 validation report (4); 6.5 Kaggle test submission file (4, your request) | Must (16 h) |
-| 7, importance | 7.1 training regime (1.5); 7.2 operating point under drift (1.5); 7.3 importance and stability (4, can shrink to 2); 7.4 NVIDIA foundation-model comparison (5, time-boxed) | Must (12 h) |
+| 7, importance | 7.1 training regime (1.5); 7.2 operating point under drift (1.5); 7.3 importance and stability (4, can shrink to 2); 7.4 NVIDIA foundation-model comparison (5, time-boxed); 7.5 detailed document comparing S and the NVIDIA model (added 26 Dec 2026, structure to be agreed) | Must (12 h plus 7.5) |
 | 8, final | 8.1 sampling methods and Bayesian search (done 24 Dec 2026, replaced the optional extras); 8.2 error analysis (2); 8.3 final fit and the one-shot test (2.5); 8.4 model card and case study (3). Checkpoint 1. | Must except 8.1 (9.5 h) |
 | 8b, product part 1 | 8b.1 shared feature function with parity test (3); 8b.2 train command and bundle (5); 8b.3 batch scorer with validation (3) | Must (11 h) |
 | 8c, product part 2 | 8c.1 synthetic data and CI (4); 8c.2 FastAPI service with parity test (4); 8c.3 architecture note (1) | Must (9 h) |
@@ -58,7 +58,7 @@ Must items add up to about 53 hours (weeks 6 to 8c, including the submission fil
 
 ## 5. Foundation-model comparison (subtask 7.4)
 
-**On hold since 22 Dec 2026 until the network is better.** [foundation_model_plan.md](foundation_model_plan.md) has the sourced limits, download sizes, steps and decision rule, and replaces the method below where they differ.
+**Done 26 Dec 2026: no-go.** Kumo Tabular (large, 100 columns, 8 draws) reaches PR-AUC 0.1184 against 0.1116 for S, but is worse in 2 of 4 blocks and does not improve recall at 3% alerts or cost ([result](results/foundation_model.md), [more columns, time and memory](results/foundation_model_columns.md), [stations](results/foundation_model_stations.md)). S stays the model. Kumo Relational was not tried. [foundation_model_plan.md](foundation_model_plan.md) has the sourced limits, steps, decision rule and the answered limits table, and replaces the method below where they differ.
 
 **Why:** XGBoost is what everyone has already applied to Bosch. NVIDIA publishes pretrained in-context models for tabular data, so the question is whether one beats the working model, or gives a cheap strong baseline, on our time-ordered folds.
 
@@ -107,5 +107,5 @@ Theory and practice items in the plan, including the leakage lab (suggested: use
 - The copy finding was rebuilt in repo code in subtask 6.3 and matches the advisor's probes. The "rework log" reading of why the copies exist is unproven.
 - Valid numbers are probe-quality; expect about 0.006 PR-AUC noise. Test expectations are extrapolated.
 - Leaderboard MCC of about 0.5 and "magic feature" history are from memory.
-- Kumo Tabular: whether its library runs on this Windows machine, and its speed and memory use here, are not yet known. Limits and download sizes are in [foundation_model_plan.md](foundation_model_plan.md).
+- Kumo Tabular: answered on 26 Dec 2026, see the limits table in [foundation_model_plan.md](foundation_model_plan.md).
 - MLflow and FastAPI sizes, and whether the Linux XGBoost wheel pulls a large GPU library (relevant only to Docker), are unverified.

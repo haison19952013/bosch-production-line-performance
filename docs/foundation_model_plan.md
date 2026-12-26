@@ -1,8 +1,23 @@
 # Plan 7.4: NVIDIA Kumo Tabular against the working model S
 
-**Status (2026-12-22): on hold until the network is better.** Not started, nothing downloaded. Next step: stage A (about 0.3 GB), then ask again before stage B (about 2.8 GB). The decision rule in section 4 still needs the user's approval. Recheck versions and limits before starting.
+**Status (2026-12-26): done, NO-GO.** Results: [main comparison](results/foundation_model.md), [more columns, time and memory](results/foundation_model_columns.md), [stations](results/foundation_model_stations.md). Section 7 has the measured answers; the other sections are the plan as written before the run.
+
+**How it started.** The tables are prepared (step P). Versions rechecked: SDM 0.4.0 is still the newest, the limits are unchanged, torch 2.14.1 for CUDA 13.0 exists for Windows. Stage A passed on Windows: finite scores, the same score alone and in a batch (difference 1e-7), PR-AUC 0.198 at 10% failures, and only the classifier file was downloaded.
+
+**Changes made before any score of the model was seen (2026-12-26):**
+- **Scaling of numbers.** NVIDIA's preparation has three ways to scale numbers and rotates them over the members of one ensemble. With one draw at a time every draw would get the first way. The scoring script rotates them over the draws, which is what an ensemble of eight would do.
+- **Passes come from the fold's 30% pool**, the same one S draws from, not from all training passes. The pass shares in section 4 are calculated accordingly.
+- **Settings of S** are those of 24 Dec 2026, also for ranking the columns and for XGB-100.
+- **Files.** The helper functions are in `src/research/context.py`, not in `src/context.py`. Steps P and scoring are `scripts/experiments/kumo_prepare.py` and `kumo_score.py`.
 
 Written 2026-12-22. Plan only: nothing was installed or downloaded except web pages and one paper PDF. "Estimate" marks my own arithmetic, not a measurement or a published figure.
+
+**Approved by the user on 2026-12-26:** the downloads, the separate environment, the licence of the weights and the decision rule in section 4. The rule is also in the docstring of `scripts/experiments/kumo_report.py`, committed before the first scoring run.
+
+**Two extras, fixed on 2026-12-26 before any score of an evaluation part was seen. They never change the go or no-go:**
+
+1. **More columns.** The small model with up to 500 columns per fold (same ranking, only columns with a positive gain; 500 is the most that NVIDIA's preparation gives to one estimator), 60,000 parts per context, 8 draws. If that does not fit in 12 GB, 45,000 or else 30,000 parts; memory alone decides. The small model with the main run's 100 columns is run as well, so that columns and model size are not mixed up. Question: do more columns help this model?
+2. **Which stations does it use?** The large model with 100 columns and draw 0. All columns of a station are shuffled together between the evaluation parts of a block, as in week 7.3, and the fall in PR-AUC is measured. To save time: every failure and 14,000 random passes per block, with the passes weighted up to their real number, and one shuffle per station. XGB-100 is measured on the same parts with the same shuffles. Question: do two very different models rely on the same stations? It describes the models, not causes.
 
 ## 1. Recommendation and biggest risk
 
@@ -214,18 +229,23 @@ Implementation notes:
 - Use `fit`, then `predict` in chunks, then `clear`, per draw.
 - After the downloads set `HF_HUB_OFFLINE=1`. Use only the local SDM library, never the Client library with an endpoint, so no data leaves the machine.
 
-## 7. Limits table: answers so far
+## 7. Limits table: answers
 
-| Question | Answer now | Settled by |
+Measured on 2026-12-26 with Kumo Tabular large, 100 columns and 8 draws, unless a row says otherwise.
+
+| Question | Answer | Where |
 |---|---|---|
-| Which 60,000 rows? | All training failures plus random passes; 4.0% to 9.0% failures | Section 4 |
-| Can probabilities be corrected? | Yes in theory, with the pass share; not guaranteed for this model | Calibration table |
-| Which 100 columns? | Top 100 by XGBoost gain inside the fold | XGB-100 against S |
-| 80% to 99% missing cells? | Supported natively and present, but rare, in pretraining | Kumo-100 against XGB-100 |
-| Later data? | Authors report third place on temporal splits; pretraining has no time order | Per-block results |
-| Single table? | Met: features are already joined per part | Done |
-| Imbalance? | NVIDIA advises enriching the context | Calibration and cost |
-| Hardware? | About 3.1 GB of downloads, about 6 GiB of GPU memory (estimate) | Stage B |
+| Which 60,000 rows? | All training failures plus random passes; 4.0% to 9.0% failures. One draw is not enough: single draws give PR-AUC 0.074 to 0.116, the average of eight 0.118 | [main](results/foundation_model.md) |
+| Can probabilities be corrected? | Mostly. After the correction the mean prediction is close to the failure rate in block 1 (0.96% against 0.91%), and too high in blocks 2 and 4 (1.09% against 0.89%, 0.50% against 0.35%). In block 3 it is four times too high (1.22% against 0.31%), S 2.5 times (0.77%) | [main](results/foundation_model.md) |
+| Which 100 columns? | The top 100 by XGBoost gain inside the fold. They are enough: XGBoost on them scores 0.1147, S with 767 columns 0.1116 | [main](results/foundation_model.md) |
+| More than 100 columns? | They run, but do not help. Small model: 0.0936 with 415 to 448 columns, 0.0999 with 100 | [columns](results/foundation_model_columns.md) |
+| Does the size of the model matter? | Yes. With the same 100 columns: large 0.1184, small 0.0999, better in 4 of 4 blocks | [columns](results/foundation_model_columns.md) |
+| 80% to 99% missing cells? | No problem seen. On the same columns it is level with XGBoost (+0.0036, interval -0.0013 to +0.0084) | [main](results/foundation_model.md) |
+| Later data? | Uneven. Better than S in blocks 2 and 4, worse in 1 and 3. In block 3 it keeps flagging parts from S24, whose burst of failures was over | [main](results/foundation_model.md), [stations](results/foundation_model_stations.md) |
+| Single table? | Met: features are already joined per part | |
+| Imbalance? | Works with all failures in the context. The cost with the alert rule is the same as for S (80.7% against 80.8%) | [main](results/foundation_model.md) |
+| Hardware? | RTX 3060, natively on Windows. Up to 4.8 GiB of graphics memory; 37 s to read a context and 0.60 s per 1,000 parts and draw, 66 minutes for all four blocks. S scores 1.18 million parts in 20 s on the processor | [main](results/foundation_model.md) |
+| Fast enough for a web service? | Yes for single parts: 0.11 s with one context, about 0.9 s with eight (calculated). It needs a graphics card with about 9.5 GiB free and about 5 minutes to start (calculated) | [columns](results/foundation_model_columns.md) |
 
 ## 8. What you must do or decide
 
