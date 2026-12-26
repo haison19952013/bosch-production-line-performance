@@ -1,5 +1,6 @@
 """Read files of raw parts for scoring, and refuse files that S cannot score correctly.
 
+``parts_from_records`` does the same for parts that arrive one by one, as in a request to the API.
 The columns of a part may be spread over several Parquet files that share ``Id``, like Bosch's
 numeric and categorical files. Every problem raises ``BadPartsError`` with a message that names the
 file and the columns.
@@ -108,3 +109,40 @@ def iter_parts(
                 f"{main} has infinite values in {_some(np.array(numeric)[infinite])}"
             )
         yield df
+
+
+def unknown_columns(numeric: dict, categorical: dict, spec: FeatureSpec) -> list[str]:
+    """Names in one record that the model does not know.
+
+    They must be refused: a misspelled column would otherwise count as "not measured".
+    """
+    known = set(spec.numeric_columns)
+    return [
+        *(c for c in numeric if c not in known),
+        *(c for c in categorical if c not in spec.category_levels),
+    ]
+
+
+def parts_from_records(records: list[tuple[int, dict, dict]], spec: FeatureSpec) -> pd.DataFrame:
+    """Raw parts, ready for ``build_features``, from (Id, numeric values, categorical values).
+
+    A record holds only what was measured; every other column is missing.
+    """
+    ids = [r[0] for r in records]
+    if len(set(ids)) < len(ids):
+        raise BadPartsError("the same Id appears more than once")
+    position = {c: j for j, c in enumerate(spec.numeric_columns)}
+    x = np.full((len(records), len(position)), np.nan)
+    codes = {c: [r[2].get(c) for r in records] for c in spec.category_levels}
+    for i, (part, numeric, categorical) in enumerate(records):
+        if unknown := unknown_columns(numeric, categorical, spec):
+            raise BadPartsError(f"part {part} has unknown columns: {_some(unknown)}")
+        for c, v in numeric.items():
+            x[i, position[c]] = v
+    with np.errstate(over="ignore"):  # S works in float32, where a huge number becomes infinite
+        infinite = np.isinf(x.astype("float32")).any()
+    if infinite:
+        raise BadPartsError("infinite values")
+    numbers = pd.DataFrame(x, columns=spec.numeric_columns)
+    text = pd.DataFrame(codes, index=numbers.index, dtype="str")
+    return pd.concat([pd.Series(ids, name="Id"), numbers, text], axis=1)

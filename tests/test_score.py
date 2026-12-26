@@ -6,7 +6,7 @@ import pytest
 
 from src import score
 from src.features.featurize import FeatureSpec, build_features
-from src.features.parts import BadPartsError, iter_parts
+from src.features.parts import BadPartsError, iter_parts, parts_from_records
 from src.model import operating_point as op
 from src.model.bundle import Bundle, save_bundle
 from src.model.working_model import fit
@@ -116,3 +116,38 @@ def test_alert_rule_shifts_only_large_batches_with_a_known_rate():
     assert flag.sum() < (p >= 0.02).sum()
     same, _, rule = op.alerts(p[:-1], 0.02, 0.004)
     assert (same == p[:-1]).all() and "fewer than 10,000" in rule
+
+
+def as_records(raw):
+    """What a client sends: only the measured values."""
+    return [
+        (
+            int(row.Id),
+            {c: float(row[c]) for c in NUMERIC if pd.notna(row[c])},
+            {"L3_S32_F9": row.L3_S32_F9} if pd.notna(row.L3_S32_F9) else {},
+        )
+        for _, row in raw.iterrows()
+    ]
+
+
+def test_parts_sent_as_records_get_the_same_scores_as_a_file(raw, model):
+    bundle = score.load_bundle(model)
+    some = raw.head(200)
+    batch = parts_from_records(as_records(some), SPEC)
+    np.testing.assert_array_equal(bundle.predict(batch), bundle.predict(some))
+    single = [bundle.predict(parts_from_records([r], SPEC))[0] for r in as_records(some.head(20))]
+    np.testing.assert_array_equal(single, bundle.predict(some)[:20])
+
+
+@pytest.mark.parametrize(
+    ("records", "message"),
+    [
+        ([(1, {"L0_S1_F1": 1.0}, {}), (1, {}, {})], "more than once"),
+        ([(1, {"L0_S1_F01": 1.0}, {})], "part 1 has unknown columns: L0_S1_F01"),
+        ([(1, {}, {"L0_S1_F1": "T1"})], "unknown columns: L0_S1_F1"),
+        ([(1, {"L0_S1_F1": 1e60}, {})], "infinite"),
+    ],
+)
+def test_bad_records_are_refused_with_a_reason(records, message):
+    with pytest.raises(BadPartsError, match=message):
+        parts_from_records(records, SPEC)
