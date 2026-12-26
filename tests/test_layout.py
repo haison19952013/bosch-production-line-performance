@@ -1,6 +1,7 @@
 """The structure of ``src/``: every import resolves, and the product never uses research code."""
 
 import ast
+import sys
 from importlib import import_module
 from importlib.util import find_spec
 from pathlib import Path
@@ -57,3 +58,9 @@ def test_imports_point_one_way():
             if module.split(".")[1] not in ALLOWED[group]:
                 wrong.append(f"{path.relative_to(ROOT).as_posix()} imports {module}")
     assert not wrong
+
+
+def test_no_name_in_src_hides_a_standard_module():
+    """Running a file by path puts ``src/`` first on the path, so ``src/http.py`` would break it."""
+    names = {p.stem for p in (ROOT / "src").iterdir()}
+    assert names & set(sys.stdlib_module_names) == set()

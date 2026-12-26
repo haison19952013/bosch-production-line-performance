@@ -1,9 +1,13 @@
-"""The commands a user runs, one after another, on made-up data: build, train and score."""
+"""The commands a user runs, one after another, on made-up data: build, train, score and serve."""
 
 import os
+import socket
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 
+import httpx
 import pandas as pd
 import pytest
 from sklearn.metrics import average_precision_score
@@ -31,7 +35,41 @@ def run(folder, *args) -> str:
     return done.stdout
 
 
-def test_build_train_and_score_find_the_planted_route(folder):
+@contextmanager
+def service(model):
+    """The running service, started as a user does, on a free port."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    command = [sys.executable, "src/api.py", "--model", str(model), "--port", str(port)]
+    process = subprocess.Popen(command, cwd=ROOT, stderr=subprocess.DEVNULL)
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30) as client:
+            for _ in range(120):
+                assert process.poll() is None, "the service stopped"
+                try:
+                    client.get("/health")
+                    break
+                except httpx.TransportError:
+                    time.sleep(0.25)
+            yield client
+    finally:
+        process.terminate()
+        process.wait(10)
+
+
+def as_request(numeric: pd.DataFrame, categorical: pd.DataFrame) -> dict:
+    """Rows of the part files as a client sends them: measured values only."""
+    parts = []
+    for (_, a), (_, b) in zip(numeric.iterrows(), categorical.iterrows(), strict=True):
+        assert a.Id == b.Id
+        values = a.drop("Id").dropna()
+        codes = b[["L3_S32_F3854"]].dropna()  # the only categorical column the model keeps
+        parts.append({"id": int(a.Id), "numeric": dict(values), "categorical": dict(codes)})
+    return {"parts": parts}
+
+
+def test_build_train_score_and_serve_find_the_planted_route(folder):
     run(folder, "src/synthetic.py", "--out", folder)
     run(folder, "src/build.py", "--only", "split,station_counts")
     parity = "tests/test_featurize.py::test_same_features_as_the_training_tables"
@@ -53,6 +91,15 @@ def test_build_train_and_score_find_the_planted_route(folder):
     assert scores.alert[route].mean() > 0.95  # parts of the risky route are flagged
     assert scores.alert[~route].mean() < 0.10  # and few others
     assert average_precision_score(y, scores.probability) > 8 * y.mean()
+
+    # the service gives exactly the scores of the file, also after a restart
+    body = as_request(numeric.head(200), pd.read_parquet(files[1]).head(200))
+    for _ in range(2):
+        with service(model) as client:
+            assert client.get("/health").json()["status"] == "ok"
+            answer = client.post("/v1/score", json=body).json()["parts"]
+        assert [p["id"] for p in answer] == scores.Id.head(200).tolist()
+        assert [p["probability"] for p in answer] == scores.probability.head(200).tolist()
 
 
 def test_made_up_data_never_replaces_other_data(tmp_path):

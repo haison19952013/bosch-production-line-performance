@@ -8,10 +8,11 @@
 | [advisors/](advisors/) | The two advisor reports behind the roadmap ([model](advisors/model.md), [product](advisors/mlops.md)) and the first plan, now superseded | working drafts |
 | [station_note.md](station_note.md) | Week 7: one page for a process engineer on which stations the model relies on, and what the data cannot say | by hand, from the results |
 | [foundation_model_plan.md](foundation_model_plan.md) | Week 7.4: plan for comparing NVIDIA Kumo Tabular with the working model (on hold, nothing downloaded) | drafted by a research subagent |
+| [architecture.md](architecture.md) | Week 8c: how the model is trained, saved, served and tested, for engineers new to the repository | by hand |
 | [metric_rationale.md](metric_rationale.md) | Why PR-AUC, MCC, recall at an alert rate and cost (week 2 deliverable) | by hand |
 | [data/](data/) | What the data is: [description](data/data_description.md), [dictionary](data/data_dictionary.md), [numeric profile](data/profile_numeric.md), [leakage risks](data/leakage_risks.md), [selected columns](data/selected_columns.csv) | by hand, or by a script (dictionary, profile, selected columns) |
 | [results/](results/) | Numbers and figures from experiments: baselines, prevalence experiment, station and timing features, route analysis. Regenerate by running the script named at the top of each file. | scripts, do not edit by hand |
-| [reviews/](reviews/) | One self-review sheet per week: [week 1](reviews/week1_review.md), [week 2](reviews/week2_review.md), [week 3](reviews/week3_review.md), [week 4](reviews/week4_review.md), [week 5](reviews/week5_review.md), [week 6](reviews/week6_review.md), [week 7](reviews/week7_review.md), [week 8](reviews/week8_review.md), [week 8b](reviews/week8b_review.md) | by hand |
+| [reviews/](reviews/) | One self-review sheet per week: [week 1](reviews/week1_review.md), [week 2](reviews/week2_review.md), [week 3](reviews/week3_review.md), [week 4](reviews/week4_review.md), [week 5](reviews/week5_review.md), [week 6](reviews/week6_review.md), [week 7](reviews/week7_review.md), [week 8](reviews/week8_review.md), [week 8b](reviews/week8b_review.md), [week 8c](reviews/week8c_review.md) | by hand |
 
 Decisions and the progress log are in [../PROGRESS.md](../PROGRESS.md).
 

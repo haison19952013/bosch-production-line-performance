@@ -116,8 +116,9 @@ def unknown_columns(numeric: dict, categorical: dict, spec: FeatureSpec) -> list
 
     They must be refused: a misspelled column would otherwise count as "not measured".
     """
+    known = set(spec.numeric_columns)
     return [
-        *(c for c in numeric if c not in set(spec.numeric_columns)),
+        *(c for c in numeric if c not in known),
         *(c for c in categorical if c not in spec.category_levels),
     ]
 
