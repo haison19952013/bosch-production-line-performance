@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import CONFIG_FILE, load_config
+from src.features.tables import value_ranges
 from src.manifest import TRAINING_FILES, check, sha256_json
 from src.model.bundle import Bundle, save_bundle
 from src.model.calibration import theory_threshold
@@ -94,7 +95,7 @@ def train(config: dict, out: Path, code: dict) -> Path:
     }
     rule = {"threshold": theory_threshold(alert["cost_false_alarm"], alert["cost_miss"]), **alert}
     folder = out / config["name"] / metadata["version"]
-    return save_bundle(folder, Bundle(model, spec, rule, metadata))
+    return save_bundle(folder, Bundle(model, spec, rule, metadata, value_ranges()))
 
 
 def main() -> None:
