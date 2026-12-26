@@ -1,4 +1,4 @@
-"""Figures for the week 1 blog post. Numbers come from PROGRESS.md and docs/week1_review.md.
+"""Figures for the blog posts (weeks 1 and 3). Numbers come from PROGRESS.md and docs/results/.
 
 Run: uv run python scripts/make_blog_figures.py [output_dir]
 
@@ -84,5 +84,26 @@ ax.legend(frameon=False, loc="center right", labelcolor=INK)
 ax.set_title("Share of cells that hold a value", loc="left", fontsize=12)
 fig.tight_layout()
 fig.savefig(OUT / "week1_fill_rate.png")
+plt.close(fig)
+
+# Figure 3 (week 3): failure rate by route through stations L3_S32 and L3_S33, train split.
+# Numbers from docs/results/route_analysis.md.
+fig, ax = plt.subplots(figsize=(7, 3.0), dpi=160)
+labels = [
+    "Visits S32, skips S33\n(4,264 parts)",
+    "Visits both\n(9,660 parts)",
+    "Visits S33 only\n(669,358 parts)",
+    "Skips both\n(26,624 parts)",
+]
+values = [17.988, 0.621, 0.625, 0.650]
+bars = ax.barh(labels, values, color=[BLUE, GRAY, GRAY, GRAY], height=0.55)
+ax.invert_yaxis()
+for bar, v in zip(bars, values, strict=True):
+    ax.text(v + 0.25, bar.get_y() + bar.get_height() / 2, f"{v:.2f}%", va="center", color=INK)
+ax.set_xlim(0, 21)
+clean(ax)
+ax.set_title("Failure rate by route (training split)", loc="left", fontsize=12)
+fig.tight_layout()
+fig.savefig(OUT / "week3_route_failure_rate.png")
 plt.close(fig)
 print("wrote", OUT)
