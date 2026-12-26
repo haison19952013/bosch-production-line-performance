@@ -8,7 +8,17 @@ training parts of the fold only.
 import numpy as np
 import pandas as pd
 
-from src.model.working_model import WorkingModel
+from src.features.tables import (
+    category_value_counts,
+    counts_with_flag,
+    fit_category_codes,
+    keep_part_sql,
+    load_category_codes,
+    load_features,
+    load_ids,
+    raw_numeric_columns,
+)
+from src.model.working_model import POOL_PCT, WorkingModel, category_candidates, fit
 
 MIN_FILL = 0.01  # the rule of scripts/features/select_columns.py
 
@@ -28,6 +38,23 @@ def rank_columns(model: WorkingModel, k: int) -> list[str]:
             for m in model.models]  # fmt: skip
     gain = pd.concat([g / g.sum() for g in each], axis=1).fillna(0).mean(axis=1)
     return gain.sort_values(ascending=False, kind="stable").index[:k].tolist()
+
+
+def pool_table(
+    tl: pd.DataFrame, train_ids: np.ndarray, k: int
+) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, dict[str, list], int]:
+    """The parts a context is drawn from, with the ``k`` best columns for them.
+
+    Every failure and ``POOL_PCT`` % of the passes among ``train_ids``. Returns the table, the
+    labels, the Ids, the levels of all categorical columns and the number of columns offered.
+    """
+    keep = keep_part_sql(POOL_PCT, "n")
+    x, y, _ = load_features(keep, raw_numeric_columns(), counts_with_flag(), train_ids)
+    ids = load_ids(keep, train_ids)
+    levels = fit_category_codes(category_value_counts(train_ids, columns=category_candidates(tl)))
+    x = x[filled_columns(x, y)]
+    x = pd.concat([x, load_category_codes(ids, levels)], axis=1)
+    return x[rank_columns(fit(x, y), k)].copy(), y, ids, levels, x.shape[1]
 
 
 def draw_context(y: np.ndarray, size: int, seed: int) -> tuple[np.ndarray, float]:

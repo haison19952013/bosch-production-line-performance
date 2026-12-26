@@ -1,6 +1,6 @@
 # Week 7 review
 
-Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 are done. Subtask 7.5, a detailed document comparing S and the NVIDIA model, is still to be written, so week 7 is not closed yet.
+Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 are done. Subtask 7.5, a detailed document comparing S and the NVIDIA model, is drafted but not finished, so week 7 is not closed yet.
 
 **Note (24 Dec 2026):** week 8.1 changed the settings of S and its alert rule, and the reports linked below were run again. The numbers in this sheet describe S as it was in week 7, except those of 7.4, which was run on 26 Dec 2026 against the new S. The reports of that time are in git at `20e3e80`.
 
@@ -25,7 +25,7 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 | 7.3 Importance and stability | [src/research/importance.py](../../src/research/importance.py), [importance_stability.md](../results/importance_stability.md), [s38_copies.md](../results/s38_copies.md) | The fast evaluator equals XGBoost in the tests |
 | 7.3 Note for a process engineer | [station_note.md](../station_note.md) | No causes claimed |
 | 7.4 NVIDIA comparison | [plan and limits table](../foundation_model_plan.md), [result](../results/foundation_model.md), [more columns, time and memory](../results/foundation_model_columns.md), [stations](../results/foundation_model_stations.md) | Rule approved and committed before the run |
-| 7.5 Detailed comparison document | **Not written yet.** Structure to be agreed | |
+| 7.5 Detailed comparison document | [model_comparison.md](../model_comparison.md), [model_overlap.md](../results/model_overlap.md) | **Draft.** Your review is missing |
 | Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 
@@ -109,7 +109,8 @@ Decision: **no-go**. Two of the three conditions of the rule failed.
 - **Interview, aloud, about 2 minutes:** "How do you determine feature importance, and what are its limits?" Suggested order: the three measures and what each one asks, one Bosch example where each misled, the refit check, stability over time, and importance is not cause.
 - **Plan materials:** the scikit-learn page on permutation importance and the SHAP introduction. Tick them in the sheet when read.
 - **Google Sheet:** mark 7.1 to 7.4, and add 7.5.
-- **Decide:** the structure and the reader of the 7.5 document, and the score with and without S38 (section 7).
+- **Review** the draft of 7.5.
+- **Decide:** the score with and without S38 (section 7).
 
 ## 6. Things that went wrong or surprised us
 
@@ -120,6 +121,8 @@ Decision: **no-go**. Two of the three conditions of the rule failed.
 - The first importance run took 9 minutes. The final one takes about 6, with the same numbers and more analyses.
 - Kumo's one draw in block 3 scored 0.017. It was not a bug: it kept flagging parts from S24 after the burst of failures there had ended.
 - NVIDIA's preparation rotates three ways of scaling numbers over the members of an ensemble. With one member per draw it would always have used the first; this was found and fixed before any score was seen.
+
+- Kumo scored 0.276 on Kaggle (private MCC) against 0.248 for S, but 62% of the parts that only Kumo flags have a copy that failed in the training data. The gain comes largely from copies, not from better prediction.
 
 ## 7. Open items and caveats
 
