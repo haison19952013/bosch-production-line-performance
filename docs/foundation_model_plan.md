@@ -1,6 +1,6 @@
 # Plan 7.4: NVIDIA Kumo Tabular against the working model S
 
-**Status (2026-12-26): started.** The tables are prepared (step P). Versions rechecked: SDM 0.4.0 is still the newest, the limits are unchanged, torch 2.14.1 for CUDA 13.0 exists for Windows. Waiting for the user's approval of the downloads, the separate environment and the decision rule.
+**Status (2026-12-26): started.** The tables are prepared (step P). Versions rechecked: SDM 0.4.0 is still the newest, the limits are unchanged, torch 2.14.1 for CUDA 13.0 exists for Windows. Stage A passed on Windows: finite scores, the same score alone and in a batch (difference 1e-7), PR-AUC 0.198 at 10% failures, and only the classifier file was downloaded.
 
 **Changes made before any score of the model was seen (2026-12-26):**
 - **Scaling of numbers.** NVIDIA's preparation has three ways to scale numbers and rotates them over the members of one ensemble. With one draw at a time every draw would get the first way. The scoring script rotates them over the draws, which is what an ensemble of eight would do.
@@ -9,6 +9,13 @@
 - **Files.** The helper functions are in `src/research/context.py`, not in `src/context.py`. Steps P and scoring are `scripts/experiments/kumo_prepare.py` and `kumo_score.py`.
 
 Written 2026-12-22. Plan only: nothing was installed or downloaded except web pages and one paper PDF. "Estimate" marks my own arithmetic, not a measurement or a published figure.
+
+**Approved by the user on 2026-12-26:** the downloads, the separate environment, the licence of the weights and the decision rule in section 4. The rule is also in the docstring of `scripts/experiments/kumo_report.py`, committed before the first scoring run.
+
+**Two extras, fixed on 2026-12-26 before any score of an evaluation part was seen. They never change the go or no-go:**
+
+1. **More columns.** The small model with up to 500 columns per fold (same ranking, only columns with a positive gain; 500 is the most that NVIDIA's preparation gives to one estimator), 60,000 parts per context, 8 draws. If that does not fit in 12 GB, 45,000 or else 30,000 parts; memory alone decides. The small model with the main run's 100 columns is run as well, so that columns and model size are not mixed up. Question: do more columns help this model?
+2. **Which stations does it use?** The large model with 100 columns and draw 0. All columns of a station are shuffled together between the evaluation parts of a block, as in week 7.3, and the fall in PR-AUC is measured. To save time: every failure and 14,000 random passes per block, with the passes weighted up to their real number, and one shuffle per station. XGB-100 is measured on the same parts with the same shuffles. Question: do two very different models rely on the same stations? It describes the models, not causes.
 
 ## 1. Recommendation and biggest risk
 

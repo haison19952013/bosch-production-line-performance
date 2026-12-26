@@ -6,6 +6,14 @@
 #     "pandas>=3.1.2",
 #     "pyarrow>=26.0.1",
 # ]
+#
+# [[tool.uv.index]]  # PyTorch for the graphics card; the one on PyPI for Windows has no CUDA
+# name = "pytorch-cu130"
+# url = "https://download.pytorch.org/whl/cu130"
+# explicit = true
+#
+# [tool.uv.sources]
+# torch = { index = "pytorch-cu130" }
 # ///
 """Week 7.4, step 2: score the rolling folds with NVIDIA Kumo Tabular.
 
