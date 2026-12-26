@@ -58,7 +58,7 @@ Must items add up to about 53 hours (weeks 6 to 8c, including the submission fil
 
 ## 5. Foundation-model comparison (subtask 7.4)
 
-**On hold since 22 Dec 2026 until the network is better.** [foundation_model_plan.md](foundation_model_plan.md) has the sourced limits, download sizes, steps and decision rule, and replaces the method below where they differ.
+**Done 26 Dec 2026: no-go.** Kumo Tabular (large, 100 columns, 8 draws) reaches PR-AUC 0.1184 against 0.1116 for S, but is worse in 2 of 4 blocks and does not improve recall at 3% alerts or cost ([result](results/foundation_model.md), [more columns, time and memory](results/foundation_model_columns.md), [stations](results/foundation_model_stations.md)). S stays the model. Kumo Relational was not tried. [foundation_model_plan.md](foundation_model_plan.md) has the sourced limits, steps, decision rule and the answered limits table, and replaces the method below where they differ.
 
 **Why:** XGBoost is what everyone has already applied to Bosch. NVIDIA publishes pretrained in-context models for tabular data, so the question is whether one beats the working model, or gives a cheap strong baseline, on our time-ordered folds.
 
@@ -107,5 +107,5 @@ Theory and practice items in the plan, including the leakage lab (suggested: use
 - The copy finding was rebuilt in repo code in subtask 6.3 and matches the advisor's probes. The "rework log" reading of why the copies exist is unproven.
 - Valid numbers are probe-quality; expect about 0.006 PR-AUC noise. Test expectations are extrapolated.
 - Leaderboard MCC of about 0.5 and "magic feature" history are from memory.
-- Kumo Tabular: whether its library runs on this Windows machine, and its speed and memory use here, are not yet known. Limits and download sizes are in [foundation_model_plan.md](foundation_model_plan.md).
+- Kumo Tabular: answered on 26 Dec 2026, see the limits table in [foundation_model_plan.md](foundation_model_plan.md).
 - MLflow and FastAPI sizes, and whether the Linux XGBoost wheel pulls a large GPU library (relevant only to Docker), are unverified.

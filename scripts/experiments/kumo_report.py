@@ -27,45 +27,20 @@ Usage: uv run python scripts/experiments/kumo_report.py --size large --draws 8  
 """
 
 import argparse
-import json
-from concurrent.futures import ProcessPoolExecutor
 
-import numpy as np
 import pandas as pd
 
 from src.config import COST_FN, COST_FP
-from src.metrics import average_precision, recall_at_rate
-from src.model.calibration import odds_correction, theory_threshold
+from src.metrics import average_precision
+from src.model.calibration import theory_threshold
 from src.my_dirs import PARQUET, RESULTS
-from src.research.bootstrap import boot_ap, interval, time_block_interval
-from src.research.fold_models import SCORES, alert_scores, fold_metrics
+from src.research.comparison import Comparison, load_draws, same_parts
+from src.research.fold_models import SCORES, alert_scores
 from src.research.reporting import md_table
 from src.splits import load_timeline
 
 KUMO = PARQUET / "kumo"
 CUT = theory_threshold(COST_FP, COST_FN)
-JOBS = 8
-
-
-def load(size: str, n_draws: int) -> tuple[pd.DataFrame, pd.DataFrame, np.ndarray]:
-    """Scores of every model per part, what each draw took, and Kumo's corrected single draws."""
-    parts, costs, single = [], [], []
-    for k in range(1, 5):
-        folder = KUMO / f"fold_{k}"
-        share = json.loads((folder / "info.json").read_text(encoding="utf-8"))["pass_share"]
-        draws = [np.load(folder / f"kumo_{size}_draw_{d}.npz") for d in range(n_draws)]
-        raw = np.stack([d["p"] for d in draws]).astype("float64")
-        s = pd.read_parquet(folder / "scores.parquet").assign(fold=k)
-        s["kumo"] = odds_correction(raw.mean(axis=0), share, 1.0)
-        parts.append(s)
-        single.append(odds_correction(raw, share, 1.0))
-        names = ("fit_seconds", "seconds_per_1000", "peak_gib")
-        costs += [{"fold": k, "parts": len(s), **{n: float(d[n]) for n in names}} for d in draws]
-    df = pd.concat(parts, ignore_index=True)
-    old = pd.read_parquet(PARQUET / SCORES)
-    if not np.array_equal(old.Id, df.Id) or not np.array_equal(old.Response, df.Response):
-        raise ValueError("the saved scores of S belong to other parts")
-    return df.assign(s=old.p.to_numpy()), pd.DataFrame(costs), np.concatenate(single, axis=1)
 
 
 def main() -> None:
@@ -73,7 +48,10 @@ def main() -> None:
     ap.add_argument("--size", default="large")
     ap.add_argument("--draws", type=int, default=8)
     args = ap.parse_args()
-    df, costs, single = load(args.size, args.draws)
+    df, costs, single = load_draws(KUMO, args.size, args.draws)
+    old = pd.read_parquet(PARQUET / SCORES)
+    same_parts(old, df)
+    df = df.assign(s=old.p.to_numpy())
     df.to_parquet(KUMO / "fold_scores.parquet", index=False)
     y = df.Response.to_numpy()
     names = {
@@ -82,51 +60,19 @@ def main() -> None:
         "Kumo-100": "kumo",
         "XGB-100, draw 0": "xgb_100_draw_0",
     }
-    scores = {n: df[c].to_numpy() for n, c in names.items()}
-    metrics = {
-        n: fold_metrics(df[["Id", "fold", "Response"]].assign(p=p)) for n, p in scores.items()
-    }
-    recall3 = {n: recall_at_rate(y, p, 0.03) for n, p in scores.items()}
-    with ProcessPoolExecutor(JOBS) as pool:
-        boot = boot_ap(pool, y, scores)
     t = load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy()
+    c = Comparison(df, names, t)
+    scores, metrics, recall3 = c.scores, c.metrics, c.recall3
 
-    rows = [
-        {
-            "model": n,
-            **{f"block {i + 1}": f"{v:.4f}" for i, v in enumerate(m["pr_auc_fold"])},
-            "pooled PR-AUC": f"{m['pr_auc']:.4f}",
-            "recall@1%": f"{m['recall_top_1pct']:.3f}",
-            "recall@3%": f"{recall3[n]:.3f}",
-            "MCC": f"{m['mcc']:.3f}",
-            "cost vs nothing": f"{m['cost_vs_nothing']:.1%}",
-        }
-        for n, m in metrics.items()
-    ]
-
-    def gap(a: str, b: str) -> dict:
-        low, high = interval(boot[a] - boot[b])
-        t_low, t_high = time_block_interval(y, scores[a], scores[b], t)
-        pairs = zip(metrics[a]["pr_auc_fold"], metrics[b]["pr_auc_fold"], strict=True)
-        return {
-            "comparison": f"{a} minus {b}",
-            "PR-AUC": f"{metrics[a]['pr_auc'] - metrics[b]['pr_auc']:+.4f}",
-            "95% interval, parts": f"{low:+.4f} to {high:+.4f}",
-            "95% interval, 20 periods": f"{t_low:+.4f} to {t_high:+.4f}",
-            "blocks not worse": f"{sum(x >= z for x, z in pairs)} of 4",
-            "recall@3%": f"{recall3[a] - recall3[b]:+.3f}",
-        }
-
-    low, _ = interval(boot["Kumo-100"] - boot["S"])
-    t_low, _ = time_block_interval(y, scores["Kumo-100"], scores["S"], t)
-    kumo, s = metrics["Kumo-100"]["pr_auc_fold"], metrics["S"]["pr_auc_fold"]
-    not_worse = sum(a >= b for a, b in zip(kumo, s, strict=True))
+    low, _ = c.parts_interval("Kumo-100", "S")
+    t_low, _ = c.periods_interval("Kumo-100", "S")
+    not_worse = c.not_worse("Kumo-100", "S")
     go = low > 0 and not_worse >= 3 and recall3["Kumo-100"] >= recall3["S"]
     robust = (t_low > 0) == (low > 0)
     recall_change = recall3["Kumo-100"] - recall3["S"]
     conditions = [
-        {"condition": c, "found": f, "met": "yes" if ok else "**no**"}
-        for c, f, ok in (
+        {"condition": text, "found": f, "met": "yes" if ok else "**no**"}
+        for text, f, ok in (
             ("95% interval of the PR-AUC difference is above 0", f"starts at {low:+.4f}", low > 0),
             ("not worse in at least 3 of 4 blocks", f"{not_worse} of 4", not_worse >= 3),
             ("recall at 3% alerts does not fall", f"{recall_change:+.4f}", recall_change >= 0),
@@ -162,10 +108,10 @@ def main() -> None:
         "",
         "## Result",
         "",
-        md_table(pd.DataFrame(rows)),
+        md_table(c.table()),
         "",
-        md_table(pd.DataFrame([gap("Kumo-100", "S"), gap("Kumo-100", "XGB-100"),
-                               gap("XGB-100", "S"), gap("Kumo-100", "XGB-100, draw 0")])),
+        md_table(pd.DataFrame([c.gap("Kumo-100", "S"), c.gap("Kumo-100", "XGB-100"),
+                               c.gap("XGB-100", "S"), c.gap("Kumo-100", "XGB-100, draw 0")])),
         "",
         f"**By the rule: {'GO' if go else 'NO-GO'}.** Kumo-100 against S:",
         "",

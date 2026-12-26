@@ -26,14 +26,18 @@ Usage:
     uv run --script scripts/experiments/kumo_score.py check --size large
     uv run --script scripts/experiments/kumo_score.py run --size large --draws 8
     uv run --script scripts/experiments/kumo_score.py stations
+    uv run --script scripts/experiments/kumo_score.py online --size large
 
-``check`` uses training parts of fold 1 only. ``run`` saves each draw, so a stopped run continues.
-The probabilities are those of the context, not yet corrected for its extra failures.
+``check`` and ``online`` (start-up, memory and waiting time for a few parts) use training parts of
+fold 1 only. ``run`` saves each draw, so a stopped run continues. The probabilities are those of the
+context, not yet corrected for its extra failures.
 """
 
 import argparse
 import json
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -181,9 +185,66 @@ def stations(args: argparse.Namespace, data: Path) -> None:
         print(f"fold {fold}: {len(p):,} rows, {cost}", flush=True)
 
 
+def online(args: argparse.Namespace, data: Path) -> None:
+    """What a service would need: start-up, memory for one fitted context, waiting time per call.
+
+    The question rows are already on the processor as a table; reading a request is not included.
+    """
+    assert DEVICE == "cuda", "measured on the graphics card only"
+    start = time.time()
+    subprocess.run([sys.executable, "-c", "import sdm"], check=True)
+    libraries = time.time() - start
+    table, _, _ = load(data, 1, None)
+    sets = np.load(data / "fold_1" / "check.npz")
+    context, query = sets["context"], sets["query"]
+
+    def rows(i: np.ndarray):
+        return table[torch.from_numpy(np.asarray(i, dtype="int64"))].to(DEVICE)
+
+    def held() -> float:
+        torch.cuda.synchronize()
+        torch.cuda.empty_cache()
+        return torch.cuda.memory_allocated() / 2**30
+
+    out: dict = {"size": args.size, "columns": table.shape[1] - 1, "context": len(context)}
+    out["libraries_seconds"] = libraries
+    with torch.autocast(DEVICE, dtype=torch.float16):
+        start = time.time()
+        model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
+        out["weights_gib"] = held()
+        out["weights_seconds"] = time.time() - start
+        start, known = time.time(), rows(context)
+        model.fit(
+            known.drop_columns("Response"),
+            known[:, "Response"],
+            recipe=recipe_for(model, 0),
+            num_estimators=1,
+            generator=torch.Generator(DEVICE).manual_seed(0),
+        )
+        del known
+        out["fitted_gib"] = held()
+        out["fit_seconds"] = time.time() - start
+        for size in (1, 100, 1_000):
+            took = []
+            for i in range(21):
+                q = query[(i * size) % (len(query) - size) :][:size]
+                start = time.time()
+                model.predict(rows(q).drop_columns("Response"))["1"].numerical.float().cpu()
+                took.append(time.time() - start)
+            out[f"predict_{size}"] = {
+                "first": took[0],
+                "median": float(np.median(took[1:])),
+                "slowest": max(took[1:]),
+            }
+    out["peak_gib"] = torch.cuda.max_memory_allocated() / 2**30
+    text = json.dumps(out, indent=2)
+    (data / f"online_{args.size}.json").write_text(text, encoding="utf-8")
+    print(text)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("what", choices=["check", "run", "stations"])
+    ap.add_argument("what", choices=["check", "run", "stations", "online"])
     ap.add_argument("--size", choices=["small", "medium", "large"], default="large")
     ap.add_argument("--draws", type=int, default=1)
     ap.add_argument("--columns", type=int, default=100, help="as in kumo_prepare.py")
@@ -191,7 +252,8 @@ def main() -> None:
     ap.add_argument("--query", type=int, default=4_096, help="only for check")
     args = ap.parse_args()
     data = PARQUET / ("kumo" if args.columns == 100 else f"kumo_{args.columns}")
-    {"check": check, "run": run, "stations": stations}[args.what](args, data)
+    modes = {"check": check, "run": run, "stations": stations, "online": online}
+    modes[args.what](args, data)
 
 
 if __name__ == "__main__":

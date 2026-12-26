@@ -1,8 +1,8 @@
 # Week 7 review
 
-Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.3 are done. Subtask 7.4 (the NVIDIA model) is planned but on hold until the network is better, so week 7 is not closed yet.
+Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 are done. Subtask 7.5, a detailed document comparing S and the NVIDIA model, is still to be written, so week 7 is not closed yet.
 
-**Note (24 Dec 2026):** week 8.1 changed the settings of S and its alert rule, and the reports linked below were run again. The numbers in this sheet describe S as it was in week 7. The reports of that time are in git at `20e3e80`.
+**Note (24 Dec 2026):** week 8.1 changed the settings of S and its alert rule, and the reports linked below were run again. The numbers in this sheet describe S as it was in week 7, except those of 7.4, which was run on 26 Dec 2026 against the new S. The reports of that time are in git at `20e3e80`.
 
 Do the toy demo in section 5 before you read questions 6 to 8 in section 4, because they give away what it should show.
 
@@ -13,7 +13,7 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 | Describe one case where built-in importance gave the wrong picture | Done. `L3_S32_F3850` is 2nd by average gain and 766th of 767 by permutation |
 | Show how many of the top 20 features survive across folds | Done. 2 by permutation, 5 by SHAP, 5 by average gain, 10 by total gain |
 | The training regime and the alert rule are chosen on the folds and recorded | Done, in [PROGRESS.md](../../PROGRESS.md) |
-| The foundation-model note answers the limits table one by one | **On hold.** First answers are in the [plan for 7.4](../foundation_model_plan.md), section 7; the measurements are missing |
+| The foundation-model note answers the limits table one by one | Done, in the [plan for 7.4](../foundation_model_plan.md), section 7 |
 
 ## 2. Deliverables
 
@@ -24,11 +24,12 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 | 7.2 Alert rule under drift | [src/model/operating_point.py](../../src/model/operating_point.py), [operating_point.md](../results/operating_point.md) | Chosen by the worst block |
 | 7.3 Importance and stability | [src/research/importance.py](../../src/research/importance.py), [importance_stability.md](../results/importance_stability.md), [s38_copies.md](../results/s38_copies.md) | The fast evaluator equals XGBoost in the tests |
 | 7.3 Note for a process engineer | [station_note.md](../station_note.md) | No causes claimed |
-| 7.4 NVIDIA comparison | [foundation_model_plan.md](../foundation_model_plan.md) | **On hold.** Nothing downloaded |
+| 7.4 NVIDIA comparison | [plan and limits table](../foundation_model_plan.md), [result](../results/foundation_model.md), [more columns, time and memory](../results/foundation_model_columns.md), [stations](../results/foundation_model_stations.md) | Rule approved and committed before the run |
+| 7.5 Detailed comparison document | **Not written yet.** Structure to be agreed | |
 | Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 
-74 tests pass.
+74 tests passed at the end of 7.3.
 
 ## 3. Key numbers
 
@@ -72,6 +73,18 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 | Same route, measured at S38 | 0.6% fail (2 of 336), but 98.8% are second records of an earlier part |
 | Parts flagged mainly because of S24 | 21%, 11% and 3% fail in blocks 2, 3 and 4 |
 
+**NVIDIA Kumo Tabular (7.4, against the S of week 8.1):**
+
+| Model | PR-AUC | Better than S in | Recall at 3% alerts | Cost against flagging nothing |
+|---|---|---|---|---|
+| S, 767 columns | 0.1116 | | 0.241 | 80.8% |
+| XGBoost, 100 columns | 0.1147 | 4 of 4 blocks | 0.244 | 80.9% |
+| Kumo large, 100 columns | 0.1184 | 2 of 4 blocks | 0.238 | 80.7% |
+| Kumo small, 100 columns | 0.0999 | 2 of 4 blocks | 0.228 | 80.7% |
+| Kumo small, up to 500 columns | 0.0936 | 0 of 4 blocks | 0.224 | 80.8% |
+
+Decision: **no-go**. Two of the three conditions of the rule failed.
+
 ## 4. Be able to explain, without notes
 
 1. **Why did fewer, smaller trees help?** The default setting fits the few, heavily weighted failures too closely. 200 shallow trees with a low learning rate raised PR-AUC from 0.063 to 0.079 on the same columns. (The overfitting reading is likely, not tested.)
@@ -85,14 +98,18 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 9. **Is the instability only noise?** No. Two folds share fewer top-20 columns than two seeds of one fold (6.3 against 11.6 by permutation), so part of it comes from time.
 10. **Is S38 a sign of a good part?** No. Its records are nearly all second records, and 145 of the 169 first records with a known result had failed. It looks like rework or a retest, which is not proven.
 11. **Is the model good?** Better, still limited. It finds 1 failure in 5 and saves 19% of the cost of flagging nothing. Thresholds are within 1 point of the best possible in hindsight, so only a better ranking can improve it.
+12. **How can Kumo predict without being trained on our data?** It was trained once, on made-up tables. At prediction time it reads 60,000 of our parts with their results (the context) and compares new parts with them. No weights change.
+13. **Its PR-AUC is higher. Why a no-go?** The gain comes from two blocks and turns into a loss in the other two. If whole periods are resampled the interval contains 0. It catches no more failures at 3% alerts and saves no cost.
+14. **Why average eight draws?** Each draw sees all failures but only 7% to 16% of the passes. Single draws range from 0.074 to 0.116; the average reaches 0.118.
+15. **Why did more columns not help Kumo?** The extra columns were ranked lower, they did not help XGBoost either, and Kumo was pretrained on at most 100 columns. (Which of these matters most was not tested.)
 
 ## 5. To do and record (yours)
 
 - **Toy demo (the plan's practice item):** make a small dataset with two correlated features where only one drives the label. Compute gain, permutation and SHAP, and show where they disagree. Then drop one feature, refit and compare. Together with the station summary, this completes the plan's interpretation notebook.
 - **Interview, aloud, about 2 minutes:** "How do you determine feature importance, and what are its limits?" Suggested order: the three measures and what each one asks, one Bosch example where each misled, the refit check, stability over time, and importance is not cause.
 - **Plan materials:** the scikit-learn page on permutation importance and the SHAP introduction. Tick them in the sheet when read.
-- **Google Sheet:** mark 7.1 to 7.3, and 7.4 as on hold.
-- **Decide (section 7):** the score with and without S38, and the 7.4 rule.
+- **Google Sheet:** mark 7.1 to 7.4, and add 7.5.
+- **Decide:** the structure and the reader of the 7.5 document, and the score with and without S38 (section 7).
 
 ## 6. Things that went wrong or surprised us
 
@@ -101,18 +118,21 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 - With a fixed seed, XGBoost still gives different scores for a different number of threads (block 4: 0.076 to 0.082). `n_jobs` is now fixed at 5.
 - S38 looked like the best news in the data until it was checked against the record copies from week 6.
 - The first importance run took 9 minutes. The final one takes about 6, with the same numbers and more analyses.
+- Kumo's one draw in block 3 scored 0.017. It was not a bug: it kept flagging parts from S24 after the burst of failures there had ended.
+- NVIDIA's preparation rotates three ways of scaling numbers over the members of an ensemble. With one member per draw it would always have used the first; this was found and fixed before any score was seen.
 
 ## 7. Open items and caveats
 
-- **7.4** starts with a 1,000-row check (about 0.3 GB). The decision rule in its plan needs your approval first.
+- **7.4** tested one setting of the large model. The columns were ranked by XGBoost, which favours XGBoost. Kumo Relational was not tried.
+- **Fewer columns:** XGBoost with the 100 best columns per fold is slightly better than S (+0.0032, 4 of 4 blocks) at about the same cost. It was seen in a side comparison, not chosen by a rule.
 - **S38 (proposal, your decision):** report the final week 8 score with and without its four columns, because part of the gain (0.0134 PR-AUC) comes from recognizing repeat records.
 - **Raw column list:** it was chosen by fill rate, without labels, on a window that overlaps blocks 1 and 2 and part of block 3. The effect is probably small, but was not measured.
 - **Depth 3** was the shallowest depth tested. Shallower trees are a candidate for 8.1.
 - **Probabilities of flagged parts are too low:** 5% to 10% predicted, 15% to 38% observed. Show them as a rank.
 - **Workload:** the rule flags about 16 to 400 parts per batch of 14,200.
-- **Intervals** resample parts only. The time-block version that the roadmap asks for is not written yet.
+- **Intervals** of 7.1 to 7.3 resample parts only. The time-block version exists since 7.4 (`time_block_interval`).
 - The alert rule depends on the assumed cost ratio of 1:50.
-- Our test split was not read in week 7. Run the one-shot final test only after 7.4 is decided.
+- Our test split was not read in week 7. 7.4 is decided, so the one-shot final test (8.3) can follow after 7.5.
 
 ## 8. Rebuild from scratch
 
@@ -126,8 +146,18 @@ uv run python scripts/experiments/kaggle_submission_v2.py          # add "timing
 uv run python scripts/experiments/operating_point.py               # writes the scores the next two need
 uv run python scripts/experiments/importance_stability.py          # about 6 minutes
 uv run python scripts/experiments/s38_copies.py
+uv run python scripts/experiments/kumo_prepare.py --columns 100    # 7.4; again with --columns 500
+uv run --script scripts/experiments/kumo_score.py run --size large --draws 8                  # 66 minutes, graphics card
+uv run --script scripts/experiments/kumo_score.py run --size small --draws 8 --columns 100    # 20 minutes
+uv run --script scripts/experiments/kumo_score.py run --size small --draws 8 --columns 500    # 72 minutes
+uv run --script scripts/experiments/kumo_score.py online --size large                         # 1 minute; again with small
+uv run python scripts/experiments/kumo_report.py --size large --draws 8
+uv run python scripts/experiments/kumo_columns.py
+uv run python scripts/experiments/kumo_stations.py prepare         # then kumo_score.py stations, then report
 uv run pytest
 ```
+
+The first run of `kumo_score.py` downloads about 3 GB into the caches of uv and Hugging Face.
 
 `src.build` needs the raw CSV files converted first (`--from-csv`).
 
@@ -135,4 +165,4 @@ uv run pytest
 
 - You can answer section 4 aloud, and the interview answer is recorded.
 - You can say why gain, SHAP and permutation disagree on S29, S30 and the route flag.
-- 7.4 has a go or no-go. The error analysis (8.2) can start before that; the final test (8.3) cannot.
+- 7.4 has a go or no-go (done: no-go), and the 7.5 document is written.
