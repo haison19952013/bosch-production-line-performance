@@ -111,9 +111,28 @@ The last two need `--results`, a file with `Id`, `Response` and `t_max` of parts
 **What it cannot see:**
 - **Lost data of S24, S25, S26, S27, S28, S32 or S38.** Such parts look like normal parts that skipped the station. The program that delivers the data has to check this.
 - **A moderate shift in one column.** Column values change so much from batch to batch that a shift of one standard deviation does not stand out. The usual limit (PSI above 0.25) would warn for more than 100 columns in every batch. The report lists the columns that moved most, without a warning.
-- **A burst like the one at S24.** No check pointed to it. The only warning near its start was about rare codes at another station (S25). The check of real against predicted failures rose to 1.37, below its limit of 1.5, and many of the failures became known only when the burst was nearly over.
+- **What a burst is about.** Just before most failures of the S24 burst, the monitor warned about rare codes at S24 and S25. That was the right moment, but few of the parts with those codes failed, and with batches cut by start time the warning came in another batch. The check of real against predicted failures rose to 1.37 there, below its limit of 1.5.
 
 Details: [monitoring_check.md](results/monitoring_check.md).
+
+## When to retrain
+
+**At every batch of about 14,200 parts, whatever the monitor says.** `src/train.py` takes about 75 seconds. On past data played in time order:
+
+| Policy | New models | Cost against flagging nothing |
+|---|---|---|
+| Never | 0 | 84.4% |
+| Every 10 batches | 3 | 80.5% |
+| **Every batch** | 39 | **75.0%** |
+| When the monitor warns | 6 | 75.2% |
+| When the monitor warns, and a newer model did better on the last 100 failures | 3 | 79.2% |
+
+- **Most of the gain is one episode**, the S24 burst. After it, all policies that retrain are within 0.4 points of each other (84.6% to 85.0%, never: 87.9%).
+- **The warning did well once.** Without that one warning its cost is 79.2%. Retraining at every batch does not depend on being warned in time.
+- **Waiting for proof costs more than it saves.** In the replay the proof came one batch later, after the worst batch of the burst. Check a new model for errors before it is used, but do not ask it to win first.
+- **It needs results quickly.** With results that arrive later the gain shrinks ([retraining_checks.md](results/retraining_checks.md)).
+
+Nothing in this repository retrains by itself: this is the recommended way to run it. Details: [replay.md](results/replay.md).
 
 ## How it is tested
 
