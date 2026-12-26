@@ -28,18 +28,14 @@ import numpy as np
 import pandas as pd
 
 from src.features.tables import (
-    category_value_counts,
     counts_with_flag,
-    fit_category_codes,
-    keep_part_sql,
     load_category_codes,
     load_features,
-    load_ids,
     raw_numeric_columns,
 )
-from src.model.working_model import POOL_PCT, WorkingModel, category_candidates, fit
+from src.model.working_model import POOL_PCT, WorkingModel, fit
 from src.my_dirs import PARQUET
-from src.research.context import draw_context, filled_columns, rank_columns
+from src.research.context import draw_context, pool_table
 from src.research.fold_models import WORKERS
 from src.splits import assert_no_test, inner_time_split, load_timeline, rolling_folds
 
@@ -73,15 +69,8 @@ def prepare(k: int, columns: int) -> str:
     out: Path = PARQUET / ("kumo" if columns == 100 else f"kumo_{columns}") / f"fold_{k + 1}"
     out.mkdir(parents=True, exist_ok=True)
 
-    cnt, keep = counts_with_flag(), keep_part_sql(POOL_PCT, "n")
-    x, y, _ = load_features(keep, raw_numeric_columns(), cnt, train_ids)
-    pool_ids = load_ids(keep, train_ids)
-    levels = fit_category_codes(category_value_counts(train_ids, columns=category_candidates(tl)))
-    x = x[filled_columns(x, y)]
-    x = pd.concat([x, load_category_codes(pool_ids, levels)], axis=1)
-    offered = x.shape[1]
-    top = rank_columns(fit(x, y), columns)
-    x = x[top].copy()
+    x, y, pool_ids, levels, offered = pool_table(tl, train_ids, columns)
+    top = list(x.columns)
     model = fit(x, y)
 
     draws = [draw_context(y, SIZE, seed) for seed in range(DRAWS)]
@@ -92,7 +81,7 @@ def prepare(k: int, columns: int) -> str:
         np.savez(out / "check.npz", **check_set(tl, pool_ids, y, fold.delay))
 
     raw = [c for c in top if c in set(raw_numeric_columns())]
-    q, y_eval, _ = load_features("true", raw, cnt, eval_ids)
+    q, y_eval, _ = load_features("true", raw, counts_with_flag(), eval_ids)
     q = pd.concat([q, load_category_codes(eval_ids, levels)], axis=1)[top]
     scores = {
         f"xgb_{columns}": model.predict(q),

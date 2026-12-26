@@ -27,6 +27,7 @@ Usage:
     uv run --script scripts/experiments/kumo_score.py run --size large --draws 8
     uv run --script scripts/experiments/kumo_score.py stations
     uv run --script scripts/experiments/kumo_score.py online --size large
+    uv run --script scripts/experiments/kumo_score.py kaggle --size large --draws 8
 
 ``check`` and ``online`` (start-up, memory and waiting time for a few parts) use training parts of
 fold 1 only. ``run`` saves each draw, so a stopped run continues. The probabilities are those of the
@@ -55,9 +56,8 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 CHUNK = 1_000  # questions per call
 
 
-def load(data: Path, fold: int, questions: str | None) -> tuple[sdm.TableTensor, dict, int]:
+def load(folder: Path, questions: str | None) -> tuple[sdm.TableTensor, dict, int]:
     """Pool and questions of a fold as one table, so that codes get the same number in both."""
-    folder = data / f"fold_{fold}"
     info = json.loads((folder / "info.json").read_text(encoding="utf-8"))
     pool = pd.read_parquet(folder / "pool.parquet")
     n = len(pool)
@@ -133,7 +133,7 @@ def average_precision(y: np.ndarray, p: np.ndarray) -> float:
 
 
 def check(args: argparse.Namespace, data: Path) -> None:
-    table, info, n = load(data, 1, None)
+    table, info, n = load(data / "fold_1", None)
     sets = np.load(data / "fold_1" / "check.npz")
     y = pd.read_parquet(data / "fold_1" / "pool.parquet", columns=["Response"]).Response.to_numpy()
     context, query = sets["context"], sets["query"][: args.query]
@@ -154,23 +154,33 @@ def check(args: argparse.Namespace, data: Path) -> None:
     print(f"alone against together: largest difference {np.abs(alone - p[:3]).max():.1e}")
 
 
+def score_draws(args: argparse.Namespace, model, folder: Path) -> None:
+    """All questions of ``folder``, one file per draw; a draw that has its file is skipped."""
+    files = [folder / f"kumo_{args.size}_draw_{d}.npz" for d in range(args.draws)]
+    if all(f.exists() for f in files):
+        return
+    table, info, n = load(folder, "query.parquet")
+    draws = np.load(folder / "draws.npy")
+    for d, file in enumerate(files):
+        if file.exists():
+            continue
+        p, cost = score(model, table, draws[d], np.arange(n, n + info["evaluation_parts"]), d)
+        part = file.with_suffix(".part.npz")
+        np.savez(part, p=p, **cost)
+        part.replace(file)
+        print(f"{folder.name}, draw {d}: {cost}", flush=True)
+
+
 def run(args: argparse.Namespace, data: Path) -> None:
     model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
     for fold in range(1, 5):
-        folder = data / f"fold_{fold}"
-        files = [folder / f"kumo_{args.size}_draw_{d}.npz" for d in range(args.draws)]
-        if all(f.exists() for f in files):
-            continue
-        table, info, n = load(data, fold, "query.parquet")
-        draws = np.load(folder / "draws.npy")
-        for d, file in enumerate(files):
-            if file.exists():
-                continue
-            p, cost = score(model, table, draws[d], np.arange(n, n + info["evaluation_parts"]), d)
-            part = file.with_suffix(".part.npz")
-            np.savez(part, p=p, **cost)
-            part.replace(file)
-            print(f"fold {fold}, draw {d}: {cost}", flush=True)
+        score_draws(args, model, data / f"fold_{fold}")
+
+
+def kaggle(args: argparse.Namespace, data: Path) -> None:
+    """The unlabelled Kaggle test parts, prepared by kumo_submission.py."""
+    model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
+    score_draws(args, model, data / "kaggle")
 
 
 def stations(args: argparse.Namespace, data: Path) -> None:
@@ -178,7 +188,7 @@ def stations(args: argparse.Namespace, data: Path) -> None:
     model = sdm.models.KumoTabular(task="classification", size=args.size, device=DEVICE)
     for fold in range(1, 5):
         folder = data / f"fold_{fold}"
-        table, _, n = load(data, fold, "stations_query.parquet")
+        table, _, n = load(folder, "stations_query.parquet")
         context = np.load(folder / "draws.npy")[0]
         p, cost = score(model, table, context, np.arange(n, len(table)), 0)
         np.savez(folder / "stations_kumo.npz", p=p)
@@ -194,7 +204,7 @@ def online(args: argparse.Namespace, data: Path) -> None:
     start = time.time()
     subprocess.run([sys.executable, "-c", "import sdm"], check=True)
     libraries = time.time() - start
-    table, _, _ = load(data, 1, None)
+    table, _, _ = load(data / "fold_1", None)
     sets = np.load(data / "fold_1" / "check.npz")
     context, query = sets["context"], sets["query"]
 
@@ -244,7 +254,7 @@ def online(args: argparse.Namespace, data: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("what", choices=["check", "run", "stations", "online"])
+    ap.add_argument("what", choices=["check", "run", "stations", "online", "kaggle"])
     ap.add_argument("--size", choices=["small", "medium", "large"], default="large")
     ap.add_argument("--draws", type=int, default=1)
     ap.add_argument("--columns", type=int, default=100, help="as in kumo_prepare.py")
@@ -252,7 +262,7 @@ def main() -> None:
     ap.add_argument("--query", type=int, default=4_096, help="only for check")
     args = ap.parse_args()
     data = PARQUET / ("kumo" if args.columns == 100 else f"kumo_{args.columns}")
-    modes = {"check": check, "run": run, "stations": stations, "online": online}
+    modes = {"check": check, "run": run, "stations": stations, "online": online, "kaggle": kaggle}
     modes[args.what](args, data)
 
 
