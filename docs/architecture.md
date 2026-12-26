@@ -32,6 +32,7 @@ flowchart TD
 | [src/build.py](../src/build.py) | Makes the time split and the feature tables from the Parquet files |
 | [src/train.py](../src/train.py) | Fits S and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
 | [src/registry.py](../src/registry.py) | Says which saved model is in use, and goes back to the one before |
+| [src/runs.py](../src/runs.py) | Opens the list of all training and fold runs |
 | [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of S. Reads nothing but the part's own row |
 | [src/score.py](../src/score.py) | Scores files. Can shift the scores to the recent failure rate |
 | [src/monitor.py](../src/monitor.py) | Compares a batch with the training period, and scores with known results |
@@ -166,6 +167,17 @@ uv run python src/registry.py rollback --reason "too many false alarms"
 On 40 past models these checks stopped every model that was broken on purpose (mixed-up rows, swapped labels, wrong probability correction) and no healthy one up to 20 batches newer. After a longer gap they stopped 11 of 190 healthy models, because failures had become rarer. Look at the reason, then use `--force`. Details: [promotion_check.md](results/promotion_check.md).
 
 **The checks do not say which model is better.** That is on purpose: waiting for proof cost more than it saved (see above). A somewhat worse model passes, and the monitor has to notice it later.
+
+## Comparing runs
+
+MLflow keeps a list of runs in the file `mlruns.db` on this computer. `uv run python src/runs.py` opens it at `http://127.0.0.1:5000`.
+
+| List | Added by | Holds |
+|---|---|---|
+| training | `src/train.py` | Settings, commit, training parts, the saved model |
+| rolling folds | [fold_run.py](../scripts/experiments/fold_run.py) | Settings, commit, and the results on the four folds |
+
+For example, `uv run python scripts/experiments/fold_run.py --name "depth 6" --set xgboost.max_depth=6` tries deeper trees. The list is for looking and comparing. **Do not pick a new model just because it is on top:** with many runs on the same folds, the best one is partly luck. Which model is in use is decided in the registry only. MLflow's own reporting to its makers is switched off.
 
 ## How it is tested
 

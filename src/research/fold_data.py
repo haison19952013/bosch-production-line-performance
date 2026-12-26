@@ -75,7 +75,7 @@ def load_fold_data(
     )
 
 
-def load_fold(k: int) -> FoldData:
+def load_fold(k: int, pass_pct: int = POOL_PCT) -> FoldData:
     """Fold ``k`` (0 to 3) with the columns of S; stops on any test part."""
     tl = load_timeline()
     folds = rolling_folds(tl)
@@ -88,7 +88,7 @@ def load_fold(k: int) -> FoldData:
         kept_columns(),
         counts_with_flag(),
         category_candidates(tl),
-        pass_pct=POOL_PCT,
+        pass_pct=pass_pct,
     )
 
 

@@ -11,12 +11,13 @@ Usage:
 import argparse
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 import pyarrow.parquet as pq
 
 from src.my_dirs import DATA_MANIFEST as MANIFEST
-from src.my_dirs import PARQUET
+from src.my_dirs import PARQUET, ROOT
 
 TRAINING_FILES = (
     "train_numeric.parquet",
@@ -26,6 +27,16 @@ TRAINING_FILES = (
     "station_counts.parquet",
 )
 SCORING_FILES = ("test_numeric.parquet", "test_categorical.parquet")  # unlabelled Kaggle parts
+
+
+def code_state() -> dict:
+    """The commit that is checked out, and whether files differ from it."""
+
+    def git(*args: str) -> str:
+        done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
 
 
 def sha256_file(path: Path) -> str:

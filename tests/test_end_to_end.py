@@ -3,6 +3,7 @@
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -133,6 +134,10 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
         found = [p["probability"] for p in answer]
         same[expected] = found == scores.probability.head(200).tolist()
     assert same == {first: True, second: False}
+
+    with sqlite3.connect(folder / "mlruns.db") as db:  # both trainings are in the list of runs
+        listed = db.execute("select value from tags where key = 'model'").fetchall()
+    assert sorted(listed) == sorted([(first,), (second,)])
 
 
 def test_made_up_data_never_replaces_other_data(tmp_path):

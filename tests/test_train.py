@@ -31,7 +31,7 @@ def test_unknown_window_and_test_parts_stop_the_run(timeline, monkeypatch):
 
 
 def test_uncommitted_changes_stop_the_run(monkeypatch):
-    monkeypatch.setattr(train, "git", lambda *a: "M src/x.py" if a[0] == "status" else "abc")
+    monkeypatch.setattr(train, "code_state", lambda: {"commit": "abc", "dirty": True})
     with pytest.raises(SystemExit, match="uncommitted"):
         train.code_version(allow_dirty=False)
     assert train.code_version(allow_dirty=True) == {"commit": "abc", "dirty": True}

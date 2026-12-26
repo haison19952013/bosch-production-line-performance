@@ -14,6 +14,7 @@ DATA = Path(OTHER_DATA).resolve() if OTHER_DATA else ROOT / "data"
 PARQUET = DATA / "parquet"
 DOCS = ROOT / "docs"
 MODELS = (DATA if OTHER_DATA else ROOT) / "models"  # trained models, git-ignored
+RUNS = (DATA if OTHER_DATA else ROOT) / "mlruns.db"  # list of training runs (MLflow), git-ignored
 DOCS_DATA = DOCS / "data"  # data description, dictionary, profile, selected columns
 RESULTS = DOCS / "results"  # reports and figures written by scripts
 # checksums of the data files; those of the real data are in git
