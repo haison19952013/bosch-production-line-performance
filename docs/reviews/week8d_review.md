@@ -1,6 +1,6 @@
 # Week 8d review
 
-Use this to check week 8d yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8d in [plan.md](../plan.md). 8d.1 to 8d.3 are done. 8d.4 (a second model with context, and a runbook) is optional and not started.
+Use this to check week 8d yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8d in [plan.md](../plan.md). All three subtasks are done. 8d.4 (the neighbour model in the service, and a runbook) was removed from the plan on 26 Dec 2026.
 
 The model did not change this week. It got everything around it that a model in use needs: checks on new data, a rule for retraining, a way back, and a list of all runs.
 
@@ -10,7 +10,6 @@ The model did not change this week. It got everything around it that a model in 
 |---|---|
 | The replay report shows drift per window and the cumulative cost of three policies | Done with seven policies. Cost is per policy and per batch; drift is reported in the monitoring check |
 | The detectors fire on injected drift | Partly. The loss of S33, a wrong unit and a changed code format are always found. The loss of S24 and a moderate shift in one column are not |
-| The runbook was followed once from a fresh clone | Not done, part of 8d.4. The commands are in [architecture.md](../architecture.md), and the end-to-end test runs them |
 
 ## 2. Deliverables
 
@@ -20,7 +19,6 @@ The model did not change this week. It got everything around it that a model in 
 | 8d.1 List of all runs (MLflow) | [src/model/tracking.py](../../src/model/tracking.py), [src/runs.py](../../src/runs.py), [fold_run.py](../../scripts/experiments/fold_run.py) | 3 tests, end-to-end test |
 | 8d.2 Monitoring | [src/monitor.py](../../src/monitor.py), [src/model/monitoring.py](../../src/model/monitoring.py) | [monitoring_check.md](../results/monitoring_check.md) |
 | 8d.3 Replay of retraining policies | [src/research/replay.py](../../src/research/replay.py) | [replay.md](../results/replay.md) |
-| 8d.4 Model with context, runbook | Not started, optional | |
 | Interview answers | **Not done. Yours to do.** | Section 5 |
 
 304 tests pass.
@@ -76,7 +74,7 @@ The run of S gives the numbers known since week 8. The other two are examples fo
 - **Add one run of your own:** `uv run python scripts/experiments/fold_run.py --name "my run" --set xgboost.learning_rate=0.02`. Say beforehand what you expect.
 - **Practise a rollback:** train, promote, restart the service, look at `/health`, roll back, restart, look again.
 - **Interview, aloud, about 2 minutes each:** "How do you decide to ship a new model, and how do you roll back?" and "Performance dropped after deployment. What do you do?"
-- **Google Sheet:** mark 8d.1 to 8d.3 as done. Decide whether you want 8d.4.
+- **Google Sheet:** mark 8d.1 to 8d.3 as done and remove 8d.4.
 
 ## 6. Things that went wrong or surprised us
 
@@ -93,7 +91,7 @@ The run of S gives the numbers known since week 8. The other two are examples fo
 - **Older experiments are not in the list of runs.** Their results are in `docs/results/`. Only `src/train.py` and `fold_run.py` add runs.
 - **A training run in the list has no quality score**, because no parts with known results are left over at that point. Use `fold_run.py` for that.
 - **The page of runs was checked by a script**, which read the three runs through it. Nobody has clicked through it yet.
-- **8d.4 is open:** the neighbour model in the service, and a runbook followed from a fresh clone.
+- **No runbook.** The commands are in [architecture.md](../architecture.md) and the end-to-end test runs them, but nobody else has followed them from a fresh clone.
 - Our test split was not read.
 
 ## 8. Rebuild from scratch
@@ -115,4 +113,4 @@ uv run python scripts/experiments/monitoring_check.py              # about 4 min
 
 - You can answer section 4 aloud, and both interview answers are recorded.
 - You did one promotion and one rollback yourself.
-- You decided about 8d.4 and about the NVIDIA model (7.4). The final test is run once, so everything that could change the model comes before it.
+- The NVIDIA comparison (7.4) has a go or no-go. The final test is run once, so everything that could change the model comes before it.

@@ -99,4 +99,4 @@ To play with made-up data, follow the commands at the top of [src/synthetic.py](
 
 - You can answer section 4 aloud, and both interview answers are recorded.
 - You sent one good and one bad request to the service yourself.
-- You decided how much of 8d to do. Suggested order: monitoring (8d.2), the replay of retraining over time (8d.3), then tracking and registry (8d.1). Model N in the service (8d.4) is optional.
+- You decided how much of 8d to do. Suggested order: monitoring (8d.2), the replay of retraining over time (8d.3), then tracking and registry (8d.1). Model N in the service (8d.4) was removed from the plan.
