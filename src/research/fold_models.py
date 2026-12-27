@@ -1,7 +1,7 @@
-"""Fit and score models on the rolling folds: S, and the older S of week 7.
+"""Fit and score models on the rolling folds: the model, and the older XGBoost model of week 7.
 
-``SCORES`` holds the saved scores of S for every part of the four evaluation blocks. They are
-written by ``scripts/experiments/operating_point.py``.
+``SCORES`` holds the saved scores of the XGBoost model for every part of the four evaluation blocks.
+They are written by ``scripts/experiments/operating_point.py``.
 """
 
 import numpy as np
@@ -24,11 +24,11 @@ from src.splits import load_timeline, rolling_folds
 WORKERS = 2
 BATCHES_PER_FOLD = 10  # about 14,200 parts each
 SCORES = "working_model_fold_scores.parquet"
-WEEK7_SCORES = "working_model_fold_scores_week7.parquet"  # S before week 8.1
+WEEK7_SCORES = "working_model_fold_scores_week7.parquet"  # the XGBoost model before week 8.1
 
 
 def fold_scores(k: int, config: dict = CONFIG) -> pd.DataFrame:
-    """Id, fold, label and probability of S for every part of evaluation block ``k``."""
+    """Id, fold, label and probability of the model for every part of evaluation block ``k``."""
     d = load_fold(k, config["training"]["pool_pct"])
     a, b = matrices(d)
     p = fit(a, d.y_train, config=config).predict(b)
@@ -36,7 +36,8 @@ def fold_scores(k: int, config: dict = CONFIG) -> pd.DataFrame:
 
 
 def alert_scores(scores: pd.DataFrame) -> pd.Series:
-    """The probabilities of ``fold_scores`` as the alert rule of S sees them, batch by batch."""
+    """The probabilities of ``fold_scores`` as the alert rule of the model sees them, batch by
+    batch."""
     tl = load_timeline()
     delay = rolling_folds(tl)[0].delay
     pool = tl[tl.split.isin(["train", "valid"]) & tl.t_max.notna()]
@@ -54,7 +55,7 @@ def alert_scores(scores: pd.DataFrame) -> pd.Series:
 
 
 def fold_metrics(scores: pd.DataFrame) -> dict[str, float | list[float]]:
-    """The numbers S is judged by, over all four blocks; ``pr_auc_fold`` is per block."""
+    """The numbers the model is judged by, over all four blocks; ``pr_auc_fold`` is per block."""
     y, p = scores.Response.to_numpy(), scores.p.to_numpy()
     flag = alert_scores(scores).to_numpy() >= theory_threshold(COST_FP, COST_FN)
     each = [average_precision(g.Response.to_numpy(), g.p.to_numpy())
@@ -70,9 +71,9 @@ def fold_metrics(scores: pd.DataFrame) -> dict[str, float | list[float]]:
     }
 
 
-# Working model S of weeks 7.1 to 8.1 (docs/results/training_regime.md), used with 10% of the passes
-# and the pass:failure weight. The current S is in ``src.model.working_model``. ``n_jobs`` is
-# fixed because the row sampling depends on the thread count.
+# XGBoost model of weeks 7.1 to 8.1 (docs/results/training_regime.md), used with 10% of the passes
+# and the pass:failure weight. The current XGBoost model is in ``src.model.working_model``.
+# ``n_jobs`` is fixed because the row sampling depends on the thread count.
 WEEK7_PARAMS = {"n_estimators": 200, "learning_rate": 0.05, "max_depth": 3, "n_jobs": 5}
 
 

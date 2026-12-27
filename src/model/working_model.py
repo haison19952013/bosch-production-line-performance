@@ -1,10 +1,11 @@
-"""The working model S: how it is fitted and what it is fitted on.
+"""The XGBoost model: how it is fitted and what it is fitted on.
 
 The settings are in ``config.json`` (see ``src.config``). They date from week 8.1 and were found by
 ``scripts/experiments/bayes_search.py`` (see docs/results/bayes_search.md): every failure, about 33
 random passes per failure drawn again for each seed, no failure weight, and 277 slow trees of
-depth 4. The columns are those of week 7.1. ``src/train.py`` saves a trained S as a folder; its
-scores on the rolling folds, and the settings before week 8.1, are in ``src.research.fold_models``.
+depth 4. The columns are those of week 7.1. ``src/train.py`` saves a trained XGBoost model as a
+folder; its scores on the rolling folds, and the settings before week 8.1, are in
+``src.research.fold_models``.
 """
 
 from dataclasses import dataclass
@@ -38,7 +39,7 @@ PARAMS = CONFIG["xgboost"]
 
 @dataclass
 class WorkingModel:
-    """Fitted seeds of S and the share of all passes each of them was trained on."""
+    """Fitted seeds of the XGBoost model and the share of all passes each of them was trained on."""
 
     models: list[XGBClassifier]
     pass_share: float
@@ -65,7 +66,7 @@ def undersample(x: pd.DataFrame, y: np.ndarray, n_passes: int, seed: int):
 def fit(
     x: pd.DataFrame, y: np.ndarray, seeds: tuple[int, ...] | None = None, config: dict = CONFIG
 ) -> WorkingModel:
-    """Fit S on every failure and a ``pool_pct`` % share of the passes in ``x``.
+    """Fit the XGBoost model on every failure and a ``pool_pct`` % share of the passes in ``x``.
 
     Each seed (default: those of ``config``) draws its own passes from them. If there are fewer
     than wanted, all are used.
@@ -83,7 +84,7 @@ def fit(
 
 
 def category_candidates(tl: pd.DataFrame) -> list[str]:
-    """Categorical columns of S, chosen on the training parts of the first rolling fold."""
+    """Categorical columns of the model, chosen on the training parts of the first rolling fold."""
     first = tl.Id.to_numpy()[rolling_folds(tl)[0].train]
     return list(fit_category_codes(category_value_counts(first)))
 

@@ -24,7 +24,7 @@ def random_fold(tl: pd.DataFrame, k: int, n: int = 4) -> Fold:
 
 
 def test_part_features(spec: FeatureSpec) -> Iterator[tuple[np.ndarray, pd.DataFrame]]:
-    """Ids and the columns of S for the Kaggle test parts, one batch at a time."""
+    """Ids and the columns of the XGBoost model for the Kaggle test parts, one batch at a time."""
     files = [PARQUET / "test_numeric.parquet", PARQUET / "test_categorical.parquet"]
     for parts in iter_parts(files, spec):
         yield parts.Id.to_numpy(), build_features(parts, spec)

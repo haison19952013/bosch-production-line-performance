@@ -76,7 +76,7 @@ def load_fold_data(
 
 
 def load_fold(k: int, pass_pct: int = POOL_PCT) -> FoldData:
-    """Fold ``k`` (0 to 3) with the columns of S; stops on any test part."""
+    """Fold ``k`` (0 to 3) with the columns of the XGBoost model; stops on any test part."""
     tl = load_timeline()
     folds = rolling_folds(tl)
     ids, labels = tl.Id.to_numpy(), tl.split.to_numpy()
@@ -93,7 +93,7 @@ def load_fold(k: int, pass_pct: int = POOL_PCT) -> FoldData:
 
 
 def matrices(d: FoldData) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """All columns of S for the training and the evaluation parts of a fold."""
+    """All columns of the XGBoost model for the training and the evaluation parts of a fold."""
     return (
         pd.concat([d.x_train, d.cat_train], axis=1),
         pd.concat([d.x_eval, d.cat_eval], axis=1),

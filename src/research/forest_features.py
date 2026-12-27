@@ -1,4 +1,4 @@
-"""Isolation Forest scores as columns (tested in week 7.7, not in S).
+"""Isolation Forest scores as columns (tested in week 7.7, not in the XGBoost model).
 
 One forest is fitted on passes ("how unusual is this part?"), one on failures ("how unusual would it
 be among failures?"). Their difference says which of the two groups a part resembles more.

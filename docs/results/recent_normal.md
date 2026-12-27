@@ -6,9 +6,9 @@ How much does the normal value move? Spread over time of the recent median, as a
 
 ## Choosing, on the last 15% of each fold's training parts
 
-| version | fold 1 | fold 2 | fold 3 | fold 4 | mean PR-AUC | against S |  |
+| version | fold 1 | fold 2 | fold 3 | fold 4 | mean PR-AUC | against the XGBoost model |  |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| S | 0.0163 | 0.0965 | 0.0787 | 0.0612 | 0.0632 |  |  |
+| XGBoost model | 0.0163 | 0.0965 | 0.0787 | 0.0612 | 0.0632 |  |  |
 | add 1,000 | 0.0168 | 0.1147 | 0.0747 | 0.0657 | 0.0680 | +0.0048 |  |
 | add 10,000 | 0.0180 | 0.1079 | 0.0720 | 0.0606 | 0.0646 | +0.0014 |  |
 | instead 1,000 | 0.0176 | 0.1214 | 0.0728 | 0.0654 | 0.0693 | +0.0061 | **highest** |
@@ -18,12 +18,12 @@ How much does the normal value move? Spread over time of the recent median, as a
 
 | model | block 1 | block 2 | block 3 | block 4 | pooled PR-AUC | recall@1% | recall@3% | MCC | cost vs nothing |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S | 0.1457 | 0.1237 | 0.0964 | 0.0827 | 0.1116 | 0.215 | 0.241 | 0.213 | 80.8% |
+| XGBoost model | 0.1457 | 0.1237 | 0.0964 | 0.0827 | 0.1116 | 0.215 | 0.241 | 0.213 | 80.8% |
 | instead 1,000 | 0.1490 | 0.1231 | 0.0976 | 0.0809 | 0.1118 | 0.216 | 0.245 | 0.206 | 80.6% |
 
 | comparison | PR-AUC | 95% interval, parts | 95% interval, 20 periods | blocks not worse | recall@3% |
 | --- | --- | --- | --- | --- | --- |
-| instead 1,000 minus S | +0.0003 | -0.0029 to +0.0037 | -0.0037 to +0.0041 | 2 of 4 | +0.004 |
+| instead 1,000 minus XGBoost model | +0.0003 | -0.0029 to +0.0037 | -0.0037 to +0.0041 | 2 of 4 | +0.004 |
 
 | condition | found | met |
 | --- | --- | --- |
@@ -31,4 +31,4 @@ How much does the normal value move? Spread over time of the recent median, as a
 | not worse in at least 3 of 4 blocks | 2 of 4 | **no** |
 | recall at 3% alerts does not fall | +0.0043 | yes |
 
-**By the rule: S stays.**
+**By the rule: the XGBoost model stays.**

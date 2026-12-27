@@ -10,7 +10,8 @@ The results check is replayed on the saved fold scores: at the start of each bat
 parts of the blocks whose label is known by then.
 
 Test split never used. Writes docs/results/monitoring_check.md. The four models are kept in
-models/monitoring_check/ (git-ignored) and used again; delete them after a change to S.
+models/monitoring_check/ (git-ignored) and used again; delete them after a change to the XGBoost
+model.
 
 Usage: uv run python scripts/experiments/monitoring_check.py   (4 minutes the first time, then 1)
 """

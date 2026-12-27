@@ -1,24 +1,24 @@
-"""Week 8.2: where does the working model S fail, and could these columns do better?
+"""Week 8.2: where does the XGBoost model fail, and could these columns do better?
 
-Uses the scores of S on the four rolling blocks and its alert rule
+Uses the scores of the XGBoost model on the four rolling blocks and its alert rule
 (docs/results/operating_point.md). Parts:
 
 - results by slice (special route = measured at L3_S32 and not at L3_S33; L1_S24; the rest), by
   lines visited and by block
 - where the missed failures rank among the passes that were not flagged
-- hindsight check outside the special route: S is refitted with labels of the same block added (5
-  folds; parts with the same start time stay together, so copies of a record never cross) and
-  scores the held-out parts. This is not a usable model, it asks why S misses: if hindsight does
-  not help, these columns do not hold the signal; if it helps a lot, the problem is drift. A second
-  version adds the 109 timing columns
+- hindsight check outside the special route: the XGBoost model is refitted with labels of the same
+  block added (5 folds; parts with the same start time stay together, so copies of a record never
+  cross) and scores the held-out parts. This is not a usable model, it asks why the XGBoost model
+  misses: if hindsight does not help, these columns do not hold the signal; if it helps a lot, the
+  problem is drift. A second version adds the 109 timing columns
 - clustering of failures in time (variance over mean of failures per 500 parts)
 - repeat records among the errors (uses the Id gap, description only, never a feature)
 - the 20 worst misses and the 20 most confident false alarms
 
-Run again in week 8.1 for the new settings of S, with the same method and rules.
+Run again in week 8.1 for the new settings of the XGBoost model, with the same method and rules.
 
-Descriptive only: the feature set was closed in 7.1 and nothing here changes S. Test split never
-read. Writes docs/results/error_analysis.md.
+Descriptive only: the feature set was closed in 7.1 and nothing here changes the XGBoost model. Test
+split never read. Writes docs/results/error_analysis.md.
 
 Usage: uv run python scripts/experiments/error_analysis.py   (about 4 minutes)
 """
@@ -88,7 +88,8 @@ def load() -> pd.DataFrame:
 
 
 def hindsight(k: int) -> pd.DataFrame:
-    """Out-of-fold scores of S refitted with labels of block ``k``, parts off the route only."""
+    """Out-of-fold scores of the model refitted with labels of block ``k``, parts off the route
+    only."""
     d = fd.load_fold(k)
     a, b = fd.matrices(d)
     keep_a, keep_b = (a.route_flag == 0).to_numpy(), (b.route_flag == 0).to_numpy()
@@ -101,8 +102,11 @@ def hindsight(k: int) -> pd.DataFrame:
     tb = timing.loc[ids_b].reset_index(drop=True)
     del timing
     versions = {
-        "S columns": (a, b),
-        "S and timing columns": (pd.concat([a, ta], axis=1), pd.concat([b, tb], axis=1)),
+        "XGBoost model columns": (a, b),
+        "XGBoost model and timing columns": (
+            pd.concat([a, ta], axis=1),
+            pd.concat([b, tb], axis=1),
+        ),
     }
     start = load_timeline().set_index("Id").t_min.loc[ids_b].to_numpy()
     sampled = (yb == 1) | (np.random.default_rng(k).random(len(yb)) < wm.POOL_PCT / 100)
@@ -168,7 +172,7 @@ def hindsight_table(h: pd.DataFrame) -> pd.DataFrame:
     rows = []
     blocks = [g for _, g in h.groupby("fold")]
     n = h.Response.sum()
-    for name in ("S", "S columns", "S and timing columns"):
+    for name in ("XGBoost model", "XGBoost model columns", "XGBoost model and timing columns"):
         ap = [average_precision_score(g.Response, g[name]) for g in blocks]
         lift = [v / g.Response.mean() for v, g in zip(ap, blocks, strict=True)]
         caught = {
@@ -177,7 +181,9 @@ def hindsight_table(h: pd.DataFrame) -> pd.DataFrame:
         }
         rows.append(
             {
-                "model": "S as it is" if name == "S" else f"with hindsight, {name}",
+                "model": "XGBoost model as it is"
+                if name == "XGBoost model"
+                else f"with hindsight, {name}",
                 "PR-AUC, blocks 1 to 4": ", ".join(f"{v:.4f}" for v in ap),
                 "times the failure rate": ", ".join(f"{v:.1f}" for v in lift),
                 "recall@1%": f"{caught[0.01]:.3f}",
@@ -245,7 +251,7 @@ def main() -> None:
     df = load()
     with ProcessPoolExecutor(fm.WORKERS) as pool:
         h = pd.concat(pool.map(hindsight, range(4)), ignore_index=True)
-    h = h.merge(df[["Id", "p"]].rename(columns={"p": "S"}), on="Id")
+    h = h.merge(df[["Id", "p"]].rename(columns={"p": "XGBoost model"}), on="Id")
     y = df.Response == 1
     n_fail = int(y.sum())
     quiet = df[~df.flag].copy()
@@ -255,14 +261,14 @@ def main() -> None:
     misses = df[y & ~df.flag].sort_values("p").head(20)
     alarms = df[~y & df.flag].sort_values("p", ascending=False).head(20)
     text = [
-        "# Error analysis of the working model S (week 8.2, S of week 8.1)",
+        "# Error analysis of the XGBoost model (week 8.2, model of week 8.1)",
         "",
         "Generated by `scripts/experiments/error_analysis.py`; its docstring holds the method. "
         f"Rolling folds, test not read; {len(df):,} parts, {n_fail:,} failures "
-        f"({y.mean():.3%}). A part is flagged by the alert rule of S: the "
+        f"({y.mean():.3%}). A part is flagged by the alert rule of the XGBoost model: the "
         f"probability, shifted to the recent failure rate, is at least {THRESHOLD:.2%}. The "
         "tables of single parts show the probability before the shift. "
-        "Descriptive: S was not changed.",
+        "Descriptive: the XGBoost model was not changed.",
         "",
         "## By slice",
         "",

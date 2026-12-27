@@ -1,10 +1,11 @@
-"""Week 7.1 follow-up: do the 702 raw columns help S under the setting chosen in 7.1?
+"""Week 7.1 follow-up: do the 702 raw columns help the model under the setting chosen in 7.1?
 
 They were dropped in week 6 under default XGBoost (depth 6, learning rate 0.3), which
 training_regime.py showed to be a poor setting. Rule, written before the run (the same as for the
 route failure rate): added only if the pooled paired-bootstrap interval is above 0, the result is
 not worse in at least 3 of 4 blocks, and pooled recall at 3% alerts does not fall. This is the
-second candidate in a row; if it fails, no further columns are added to S (roadmap stop rule).
+second candidate in a row; if it fails, no further columns are added to the XGBoost model (roadmap
+stop rule).
 
 Test split never read. Writes docs/results/raw_columns_retest.md.
 
@@ -57,8 +58,8 @@ def main() -> None:
         blocks = [o[0] for o in out]
         y = np.concatenate(blocks)
         s, c = (np.concatenate([o[i] for o in out]) for i in (1, 2))
-        boot = boot_ap(pool, y, {"S": s, "raw": c})
-    lo, hi = interval(boot["raw"] - boot["S"])
+        boot = boot_ap(pool, y, {"XGBoost model": s, "raw": c})
+    lo, hi = interval(boot["raw"] - boot["XGBoost model"])
     diff = average_precision_score(y, c) - average_precision_score(y, s)
     not_worse = sum(
         average_precision_score(yk, q) >= average_precision_score(yk, p) for yk, p, q in out
@@ -66,7 +67,8 @@ def main() -> None:
     recall_ok = recall_at_rate(y, c, 0.03) >= recall_at_rate(y, s, 0.03)
     keep = lo > 0 and not_worse >= 3 and recall_ok
     rows = [
-        {"features": n, **summary(y, blocks, v)} for n, v in (("S", s), ("S + 702 raw columns", c))
+        {"features": n, **summary(y, blocks, v)}
+        for n, v in (("XGBoost model", s), ("XGBoost model + 702 raw columns", c))
     ]
     text = [
         "# The 702 raw columns under the 7.1 setting",
@@ -80,7 +82,8 @@ def main() -> None:
         "",
         f"Difference {diff:+.4f} (95% interval {lo:+.4f} to {hi:+.4f}), not worse in {not_worse} "
         f"of 4 blocks, recall at 3% alerts {'does not fall' if recall_ok else 'falls'}. "
-        f"Decision by the rule: **{'added to S' if keep else 'not added to S'}**.",
+        "Decision by the rule: "
+        f"**{'added to the XGBoost model' if keep else 'not added to the XGBoost model'}**.",
     ]
     (RESULTS / "raw_columns_retest.md").write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text))

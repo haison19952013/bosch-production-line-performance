@@ -1,8 +1,9 @@
-"""NVIDIA Kumo Tabular on the unlabelled Kaggle test parts, to compare its score with S.
+"""NVIDIA Kumo Tabular on the unlabelled Kaggle test parts, to compare its score with the model.
 
 The setting of week 7.4: large model, 100 columns, 8 draws of 60,000 parts. The columns and the
-draws come from the train and valid parts only, the same parts S was fitted on for its file
-(kaggle_submission_v3.py), so our own test split stays unread. As for S, two files:
+draws come from the train and valid parts only, the same parts the XGBoost model was fitted on for
+its file (kaggle_submission_v3.py), so our own test split stays unread. As for the XGBoost model,
+two files:
 
   submission_K74_rule.csv   flagged when the corrected probability is at least 10/510 (cost rule)
   submission_K74_mcc.csv    flagged above the threshold with the best MCC on the rolling folds
@@ -96,8 +97,8 @@ def copies(kumo: pd.Series) -> pd.DataFrame:
         failed |= same & (other.Response.to_numpy() == 1)
     groups = {
         "all Kaggle parts": np.ones(len(ids), dtype=bool),
-        "flagged by S and Kumo": s & k,
-        "flagged only by S": s & ~k,
+        "flagged by the XGBoost model and Kumo": s & k,
+        "flagged only by the XGBoost model": s & ~k,
         "flagged only by Kumo": k & ~s,
     }
     return pd.DataFrame(
@@ -148,7 +149,8 @@ def write() -> None:
         md_table(pd.DataFrame(rows)),
         "",
         "The MCC threshold comes from the rolling folds, so its rolling MCC is slightly "
-        "optimistic. Scores are not shifted to the recent failure rate, as for the files of S. "
+        "optimistic. Scores are not shifted to the recent failure rate, as for the files of the "
+        "XGBoost model. "
         "The Kaggle score is an external check and never drives a model choice.",
         "",
         "## Does Kumo recognize copies?",

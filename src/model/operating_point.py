@@ -56,7 +56,7 @@ def follow_recent_rate(
     """Scores ``p`` of one batch shifted to the failure rate known at ``now``, and that rate.
 
     ``t_max`` and ``y`` are the finished parts to look back on. Alerting on the result at 10/510 is
-    the alert rule of S since week 8.1 (docs/results/operating_point.md).
+    the alert rule of the XGBoost model since week 8.1 (docs/results/operating_point.md).
     """
     rate = trailing_failure_rate(t_max, y, now, delay, window)
     return match_mean(p, rate), rate
@@ -65,7 +65,8 @@ def follow_recent_rate(
 def alerts(
     p: np.ndarray, threshold: float, recent_rate: float | None = None
 ) -> tuple[np.ndarray, np.ndarray, str]:
-    """The alert rule of S for one batch: probabilities to alert on, alerts, and the rule in words.
+    """The alert rule of the model for one batch: probabilities to alert on, alerts, and the rule in
+    words.
 
     With ``recent_rate`` the batch is shifted so that its mean equals that rate. This needs a large
     batch: the shift would give a single part the average probability, whatever its score.

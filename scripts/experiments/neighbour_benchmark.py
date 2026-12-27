@@ -6,12 +6,16 @@ with the same start time are copies of the same part's record, so this is a benc
 leakage case study. No selection decision rests on it.
 
 Same rolling folds and training as `categorical_folds.py` (test never read). Configurations:
-  S                 route flag + 51 route counts + categorical columns (the working model)
-  S + lab           S + neighbour features from the labelled parts only
-  S + full          S + neighbour features with the unlabelled Kaggle test parts added
-  S + strict        S + only `strict_gap_next` (drops neighbours with timestamps after this
+  XGBoost model                 route flag + 51 route counts + categorical columns (the working
+                                model)
+  XGBoost model + lab           XGBoost model + neighbour features from the labelled parts only
+  XGBoost model + full          XGBoost model + neighbour features with the unlabelled Kaggle test
+                                parts added
+  XGBoost model + strict        XGBoost model + only `strict_gap_next` (drops neighbours with
+                                timestamps after this
                     part's last one)
-  S + shuffled      control: S + the `full` features after shuffling the Ids among parts that
+  XGBoost model + shuffled      control: XGBoost model + the `full` features after shuffling the Ids
+                                among parts that
                     share a start time (only group size and timing remain)
 
 Also reports, on train and valid parts, the failure rate of parts whose next neighbour has an `Id`
@@ -50,11 +54,11 @@ SEEDS = (0, 1, 2)
 MIN_COUNT = 100
 N_BOOT = 200
 CONFIGS = {
-    "S": [],
-    "S + lab": nb_columns("lab"),
-    "S + full": nb_columns("full"),
-    "S + strict": ["nb_full_strict_gap_next"],
-    "S + shuffled (control)": nb_columns("shuf"),
+    "XGBoost model": [],
+    "XGBoost model + lab": nb_columns("lab"),
+    "XGBoost model + full": nb_columns("full"),
+    "XGBoost model + strict": ["nb_full_strict_gap_next"],
+    "XGBoost model + shuffled (control)": nb_columns("shuf"),
 }
 
 
@@ -141,12 +145,13 @@ def main() -> None:
     boot = paired_bootstrap(y_all, p_all, {"PR-AUC": average_precision_score}, N_BOOT, seed=0)
     diffs = []
     for n in list(CONFIGS)[1:]:
-        dv = boot[(n, "PR-AUC")] - boot[("S", "PR-AUC")]
+        dv = boot[(n, "PR-AUC")] - boot[("XGBoost model", "PR-AUC")]
         lo, hi = interval(dv)
         diffs.append(
             {
                 "configuration": n,
-                "PR-AUC minus S (95% interval)": f"{dv.mean():+.4f} ({lo:+.4f} to {hi:+.4f})",
+                "PR-AUC minus the XGBoost model (95% interval)": f"{dv.mean():+.4f} "
+                f"({lo:+.4f} to {hi:+.4f})",
             }
         )
 
@@ -172,7 +177,8 @@ def main() -> None:
         f"{COST_FN} per miss) on odds-corrected probabilities, no tuning, pooled over "
         f"{len(y_all):,} parts and {int(y_all.sum()):,} failures.",
         "",
-        f"## PR-AUC against S ({N_BOOT} paired bootstrap resamples of the pooled parts)",
+        f"## PR-AUC against the XGBoost model ({N_BOOT} paired bootstrap resamples of the pooled "
+        "parts)",
         "",
         md_table(pd.DataFrame(diffs)),
     ]

@@ -28,7 +28,7 @@ MARGIN = 1.5
 MIN_ROUTE_LIMIT = 0.05  # share of parts on a route never seen in training
 VALUE_LIMIT = 0.01  # share of parts with a strange number, or with a rare or new code
 MIN_FAILURES = 100  # results are judged on the newest parts that hold this many failures
-EXPECTED_RECALL = 0.215  # recall of S in the top 1% on the rolling folds (docs/roadmap.md)
+EXPECTED_RECALL = 0.215  # recall of the model in the top 1% on the rolling folds (docs/roadmap.md)
 N_BINS = 10
 MIN_VALUES = 500  # a column with fewer values in the batch is not compared
 

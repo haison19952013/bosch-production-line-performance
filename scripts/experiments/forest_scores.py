@@ -4,13 +4,16 @@ The user's idea: do not only ask how unusual a part is among passes, but also am
 use the difference. Two forests per view (all columns; route only), fitted on training parts, with
 training parts scored by forests that never saw them (src/research/forest_features.py). Versions:
 
-  unusual among passes   S plus the scores of the forest fitted on passes (2 columns)
-  gap                    S plus "unusual among passes" minus "unusual among failures" (2 columns)
-  all scores             S plus both scores and the gap (6 columns)
+  unusual among passes   the XGBoost model plus the scores of the forest fitted on passes (2
+                         columns)
+  gap                    the XGBoost model plus "unusual among passes" minus "unusual among
+                         failures" (2 columns)
+  all scores             the XGBoost model plus both scores and the gap (6 columns)
 
 Rule, written before the run: src/research/version_test.py. The version with the highest mean PR-AUC
-on the last 15% of the training parts is chosen; if that is S, the evaluation blocks are not used.
-Settings of S, three seeds. Test split never read. Writes docs/results/forest_scores.md.
+on the last 15% of the training parts is chosen; if that is the XGBoost model, the evaluation blocks
+are not used. Settings of the XGBoost model, three seeds. Test split never read. Writes
+docs/results/forest_scores.md.
 
 Usage: uv run python scripts/experiments/forest_scores.py   (about 8 minutes)
 """
@@ -42,7 +45,7 @@ def inner_scores(k: int) -> dict[str, float]:
     early, late = d.early, d.late
     own, new = forest_columns(d.x.iloc[early], d.y[early], d.start[early], d.x.iloc[late])
     scores = pd.concat([own, new])
-    out = {"S": d.score(d.x)}
+    out = {"XGBoost model": d.score(d.x)}
     for name, columns in VERSIONS.items():
         # rows in neither part (results not known in time) stay empty and are never used
         out[name] = d.score(pd.concat([d.x, scores[columns].reindex(d.x.index)], axis=1))
@@ -76,8 +79,11 @@ def main() -> None:
         md_table(inner),
         "",
     ]
-    if best == "S":
-        text += ["**No version beats S here, so the evaluation blocks were not used. S stays.**"]
+    if best == "XGBoost model":
+        text += [
+            "**No version beats the XGBoost model here, so the evaluation blocks were not "
+            "used. The XGBoost model stays.**"
+        ]
     else:
         with ProcessPoolExecutor(WORKERS) as pool:
             df = pd.concat(pool.map(partial(block_scores, version=best), range(4)))

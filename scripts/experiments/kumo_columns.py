@@ -67,8 +67,9 @@ def main() -> None:
         small_500=more.kumo.to_numpy(), large_100=large.kumo.to_numpy(),
     )  # fmt: skip
     names = {
-        "S": "s", "XGB-100": "xgb_100", "XGB-500": "xgb_500", "Kumo small-100": "small_100",
-        "Kumo small-500": "small_500", "Kumo large-100": "large_100",
+        "XGBoost model": "s", "XGBoost with 100 columns": "xgb_100",
+        "XGBoost with 500 columns": "xgb_500", "Kumo small with 100 columns": "small_100",
+        "Kumo small with 500 columns": "small_500", "Kumo large with 100 columns": "large_100",
     }  # fmt: skip
     c = Comparison(df, names, load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy())
     infos = [
@@ -76,11 +77,11 @@ def main() -> None:
         for k in range(1, 5)
     ]
     pairs = [
-        ("Kumo small-500", "Kumo small-100"),
-        ("XGB-500", "XGB-100"),
-        ("Kumo large-100", "Kumo small-100"),
-        ("Kumo small-500", "XGB-500"),
-        ("Kumo small-500", "S"),
+        ("Kumo small with 500 columns", "Kumo small with 100 columns"),
+        ("XGBoost with 500 columns", "XGBoost with 100 columns"),
+        ("Kumo large with 100 columns", "Kumo small with 100 columns"),
+        ("Kumo small with 500 columns", "XGBoost with 500 columns"),
+        ("Kumo small with 500 columns", "XGBoost model"),
     ]
     text = [
         "# Do more columns help Kumo Tabular? (week 7.4, extra)",
@@ -115,7 +116,8 @@ def main() -> None:
         "",
         md_table(pd.DataFrame([service_row(s) for s in ("small", "large")])),
         "",
-        "The service of S answers one part in 207 ms on the processor, with reading the request, "
+        "The service of the XGBoost model answers one part in 207 ms on the processor, with "
+        "reading the request, "
         "features and the reasons per station (week 8c).",
     ]
     (RESULTS / "foundation_model_columns.md").write_text("\n".join(text) + "\n", encoding="utf-8")

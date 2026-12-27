@@ -1,26 +1,27 @@
-"""Week 7.4, step 3: does NVIDIA Kumo Tabular beat the working model S?
+"""Week 7.4, step 3: does NVIDIA Kumo Tabular beat the XGBoost model?
 
 Compares, on the 567,917 parts of the four rolling evaluation blocks:
 
-- S          the working model, 767 columns (saved scores)
-- XGB-100    the same settings on the fold's 100 columns; S to XGB-100 is the effect of the columns
-- Kumo-100   Kumo Tabular on the same 100 columns, 8 draws of 60,000 parts; XGB-100 to Kumo-100 is
-             the effect of the model
-- XGB-100, draw 0   XGBoost on the parts of one Kumo context only
+- the XGBoost model: the working model, 767 columns (saved scores)
+- XGBoost with 100 columns: the same settings on the fold's 100 columns; shows the effect of the
+  columns
+- Kumo with 100 columns: Kumo Tabular on the same 100 columns, 8 draws of 60,000 parts; against
+  XGBoost with 100 columns it shows the effect of the model
+- XGBoost with 100 columns, draw 0: XGBoost on the parts of one Kumo context only
 
 Decision rule, approved by the user on 2026-12-26 before the model had scored any evaluation part:
 
-    GO if, for Kumo-100 minus S: (1) the 95% paired-bootstrap interval of pooled PR-AUC is above 0,
-    (2) PR-AUC is not worse in at least 3 of 4 blocks, and (3) pooled recall at 3% alerts does not
-    fall. Otherwise NO-GO. The part bootstrap decides; if the interval that resamples 20 periods
-    disagrees, the result is called not robust.
+    GO if, for Kumo with 100 columns minus the XGBoost model: (1) the 95% paired-bootstrap interval
+    of pooled PR-AUC is above 0, (2) PR-AUC is not worse in at least 3 of 4 blocks, and (3) pooled
+    recall at 3% alerts does not fall. Otherwise NO-GO. The part bootstrap decides; if the interval
+    that resamples 20 periods disagrees, the result is called not robust.
 
-GO makes Kumo a candidate, it does not replace S by itself. The other comparisons never change the
-decision. One configuration only: size, draws and context were fixed before (see
+GO makes Kumo a candidate, it does not replace the XGBoost model by itself. The other comparisons
+never change the decision. One configuration only: size, draws and context were fixed before (see
 docs/foundation_model_plan.md); only time or memory may force a smaller one.
 
 Kumo's probabilities are averaged over the draws and then corrected once for the extra failures in
-the context, as S does over its seeds. Test split never read. Writes
+the context, as the XGBoost model does over its seeds. Test split never read. Writes
 docs/results/foundation_model.md and data/parquet/kumo/fold_scores.parquet.
 
 Usage: uv run python scripts/experiments/kumo_report.py --size large --draws 8   (about 3 minutes)
@@ -41,6 +42,8 @@ from src.splits import load_timeline
 
 KUMO = PARQUET / "kumo"
 CUT = theory_threshold(COST_FP, COST_FN)
+XGB, XGB_100, KUMO_100 = "XGBoost model", "XGBoost with 100 columns", "Kumo with 100 columns"
+GAPS = [(KUMO_100, XGB), (KUMO_100, XGB_100), (XGB_100, XGB), (KUMO_100, f"{XGB_100}, draw 0")]
 
 
 def main() -> None:
@@ -55,21 +58,21 @@ def main() -> None:
     df.to_parquet(KUMO / "fold_scores.parquet", index=False)
     y = df.Response.to_numpy()
     names = {
-        "S": "s",
-        "XGB-100": "xgb_100",
-        "Kumo-100": "kumo",
-        "XGB-100, draw 0": "xgb_100_draw_0",
+        XGB: "s",
+        XGB_100: "xgb_100",
+        KUMO_100: "kumo",
+        f"{XGB_100}, draw 0": "xgb_100_draw_0",
     }
     t = load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy()
     c = Comparison(df, names, t)
     scores, metrics, recall3 = c.scores, c.metrics, c.recall3
 
-    low, _ = c.parts_interval("Kumo-100", "S")
-    t_low, _ = c.periods_interval("Kumo-100", "S")
-    not_worse = c.not_worse("Kumo-100", "S")
-    go = low > 0 and not_worse >= 3 and recall3["Kumo-100"] >= recall3["S"]
+    low, _ = c.parts_interval(KUMO_100, XGB)
+    t_low, _ = c.periods_interval(KUMO_100, XGB)
+    not_worse = c.not_worse(KUMO_100, XGB)
+    go = low > 0 and not_worse >= 3 and recall3[KUMO_100] >= recall3[XGB]
     robust = (t_low > 0) == (low > 0)
-    recall_change = recall3["Kumo-100"] - recall3["S"]
+    recall_change = recall3[KUMO_100] - recall3[XGB]
     conditions = [
         {"condition": text, "found": f, "met": "yes" if ok else "**no**"}
         for text, f, ok in (
@@ -80,7 +83,7 @@ def main() -> None:
     ]
 
     calibration = []
-    for n in ("S", "Kumo-100"):
+    for n in (XGB, KUMO_100):
         shifted = alert_scores(df[["Id", "fold", "Response"]].assign(p=scores[n])).to_numpy()
         for k in range(1, 5):
             r = (df.fold == k).to_numpy()
@@ -99,7 +102,7 @@ def main() -> None:
     each = [f"{average_precision(y, p):.4f}" for p in single]
     seconds = costs.fit_seconds + costs.seconds_per_1000 * costs.parts / 1000
     text = [
-        "# NVIDIA Kumo Tabular against the working model S (week 7.4)",
+        "# NVIDIA Kumo Tabular against the XGBoost model (week 7.4)",
         "",
         "Generated by `scripts/experiments/kumo_report.py`; its docstring holds the decision rule, "
         f"fixed before the run. {len(df):,} parts, {y.sum():,} failures ({y.mean():.3%}). "
@@ -110,10 +113,10 @@ def main() -> None:
         "",
         md_table(c.table()),
         "",
-        md_table(pd.DataFrame([c.gap("Kumo-100", "S"), c.gap("Kumo-100", "XGB-100"),
-                               c.gap("XGB-100", "S"), c.gap("Kumo-100", "XGB-100, draw 0")])),
+        md_table(pd.DataFrame(c.gap(a, b) for a, b in GAPS)),
         "",
-        f"**By the rule: {'GO' if go else 'NO-GO'}.** Kumo-100 against S:",
+        f"**By the rule: {'GO' if go else 'NO-GO'}.** Kumo with 100 columns against the "
+        "XGBoost model:",
         "",
         md_table(pd.DataFrame(conditions)),
         "",
@@ -127,21 +130,22 @@ def main() -> None:
         "",
         "The context holds far more failures than the factory, so the odds are corrected by the "
         "share of passes in the context. This is exact only if the model takes over the class mix "
-        "of its context. Flagged: by the alert rule of S.",
+        "of its context. Flagged: by the alert rule of the XGBoost model.",
         "",
         md_table(pd.DataFrame(calibration)),
         "",
         "## One draw or eight?",
         "",
         f"PR-AUC of the single draws: {', '.join(each)}. Averaged: "
-        f"{metrics['Kumo-100']['pr_auc']:.4f}.",
+        f"{metrics[KUMO_100]['pr_auc']:.4f}.",
         "",
         "## What it costs to run",
         "",
         f"{seconds.sum() / 60:.0f} minutes on an RTX 3060 for all parts and draws: "
         f"{costs.fit_seconds.median():.0f} s to read one context and "
         f"{costs.seconds_per_1000.median():.2f} s per 1,000 parts and draw. Largest use of "
-        f"graphics memory {costs.peak_gib.max():.1f} GiB. S scores 1.18 million parts in 20 s "
+        f"graphics memory {costs.peak_gib.max():.1f} GiB. The XGBoost model scores 1.18 million "
+        "parts in 20 s "
         "on the processor.",
     ]  # fmt: skip
     (RESULTS / "foundation_model.md").write_text("\n".join(text) + "\n", encoding="utf-8")

@@ -1,10 +1,12 @@
-"""Test versions of S by the rule of week 7.7: choose inside the training parts, then test once.
+"""Test versions of the model by the rule of week 7.7: choose inside the training parts, then test
+once.
 
 1. ``inner_data`` gives the training parts of a fold, cut in time: the last 15% are for choosing.
    ``choose`` picks the version with the highest mean PR-AUC over the four folds.
-2. If that is not S itself, ``blocks_report`` compares it with S on the four evaluation blocks. It
-   replaces S if the 95% paired interval of pooled PR-AUC is above 0, it is not worse in at least 3
-   of 4 blocks, and recall at 3% alerts does not fall.
+2. If that is not the XGBoost model itself, ``blocks_report`` compares it with the XGBoost model on
+   the four evaluation blocks. It replaces the XGBoost model if the 95% paired interval of pooled
+   PR-AUC is above 0, it is not worse in at least 3 of 4 blocks, and recall at 3% alerts does not
+   fall.
 """
 
 from dataclasses import dataclass
@@ -24,7 +26,8 @@ from src.splits import assert_no_test, inner_time_split, load_timeline, rolling_
 
 @dataclass
 class InnerData:
-    """Training parts of a fold with the columns of S; every failure and 30% of the passes."""
+    """Training parts of a fold with the columns of the model; every failure and 30% of the
+    passes."""
 
     x: pd.DataFrame
     y: np.ndarray
@@ -34,7 +37,8 @@ class InnerData:
     late: np.ndarray  # row positions to choose on, the last 15%
 
     def score(self, x: pd.DataFrame) -> float:
-        """PR-AUC on the late parts of a model with the settings of S fitted on the early ones."""
+        """PR-AUC on the late parts of a model with the settings of the model fitted on the early
+        ones."""
         y = self.y
         p = fit(x.iloc[self.early].reset_index(drop=True), y[self.early]).predict(x.iloc[self.late])
         weight = np.where(y[self.late] == 1, 1.0, 100 / POOL_PCT)  # passes up to their real number
@@ -63,7 +67,9 @@ def choose(folds: list[dict[str, float]]) -> tuple[pd.DataFrame, str]:
             "version": n,
             **{f"fold {i + 1}": f"{f[n]:.4f}" for i, f in enumerate(folds)},
             "mean PR-AUC": f"{m:.4f}",
-            "against S": "" if n == "S" else f"{m - mean['S']:+.4f}",
+            "against the XGBoost model": ""
+            if n == "XGBoost model"
+            else f"{m - mean['XGBoost model']:+.4f}",
             "": "**highest**" if n == best else "",
         }
         for n, m in mean.items()
@@ -80,10 +86,13 @@ def blocks_report(df: pd.DataFrame, name: str, control: str | None = None) -> li
     old = pd.read_parquet(PARQUET / SCORES)
     same_parts(df, old)
     t = load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy()
-    names = {"S": "s", **({control: control} if control else {}), name: "p"}
+    names = {"XGBoost model": "s", **({control: control} if control else {}), name: "p"}
     c = Comparison(df.assign(s=old.p.to_numpy()), names, t)
-    low, _ = c.parts_interval(name, "S")
-    blocks, recall = c.not_worse(name, "S"), c.recall3[name] - c.recall3["S"]
+    low, _ = c.parts_interval(name, "XGBoost model")
+    blocks, recall = (
+        c.not_worse(name, "XGBoost model"),
+        c.recall3[name] - c.recall3["XGBoost model"],
+    )
     rows = [
         ("95% interval of the PR-AUC difference is above 0", f"starts at {low:+.4f}", low > 0),
         ("not worse in at least 3 of 4 blocks", f"{blocks} of 4", blocks >= 3),
@@ -93,6 +102,7 @@ def blocks_report(df: pd.DataFrame, name: str, control: str | None = None) -> li
         gain = c.metrics[name]["pr_auc"] - c.metrics[control]["pr_auc"]
         rows.append(("higher PR-AUC than its control", f"{gain:+.4f}", gain > 0))
     ok = [r[2] for r in rows]
+    verdict = "the new version replaces the XGBoost model" if all(ok) else "the XGBoost model stays"
     checks = pd.DataFrame(
         {"condition": a, "found": b, "met": "yes" if v else "**no**"} for a, b, v in rows
     )
@@ -105,5 +115,5 @@ def blocks_report(df: pd.DataFrame, name: str, control: str | None = None) -> li
         "",
         md_table(checks),
         "",
-        f"**By the rule: {'the new version replaces S' if all(ok) else 'S stays'}.**",
+        f"**By the rule: {verdict}.**",
     ]

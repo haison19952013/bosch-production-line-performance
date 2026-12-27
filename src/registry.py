@@ -3,7 +3,7 @@
 Usage:
     uv run python src/registry.py list
     uv run python src/registry.py log
-    uv run python src/registry.py promote model_s/<version> --reason "weekly training" \\
+    uv run python src/registry.py promote part_failure_xgb/<version> --reason "weekly training" \\
         --parts new_numeric.parquet new_categorical.parquet
     uv run python src/registry.py rollback --reason "too many false alarms"
 

@@ -1,6 +1,6 @@
 # XGBoost against NVIDIA Kumo Tabular on the Bosch data
 
-Can a pretrained foundation model for tables replace a tuned XGBoost model on a rare-failure problem? We compared **S**, the XGBoost model this project uses, with **Kumo Tabular**, NVIDIA's model that makes predictions without being trained on your data.
+Can a pretrained foundation model for tables replace a tuned XGBoost model on a rare-failure problem? We compared **the XGBoost model** of this project with **Kumo Tabular**, NVIDIA's model that makes predictions without being trained on your data.
 
 **Status: draft, 26 December 2026.**
 
@@ -8,7 +8,7 @@ Can a pretrained foundation model for tables replace a tuned XGBoost model on a 
 
 **We keep XGBoost.** Kumo ranks parts slightly better on average, but not reliably, and it finds the same failures.
 
-| | S (XGBoost) | Kumo Tabular |
+| | XGBoost model | Kumo Tabular |
 |---|---|---|
 | PR-AUC, all test blocks (a random ranking: 0.006) | 0.1116 | **0.1184** |
 | Better in | 2 of 4 time blocks | 2 of 4 time blocks |
@@ -29,7 +29,7 @@ Each row is one part from a Bosch production line, with anonymized measurements 
 
 **Test design.** We use four time-ordered blocks of about 142,000 parts each. For each block, a model may only use parts that were finished, with a known result, before the block starts. In total that gives 567,917 test parts with 3,500 failures.
 
-Both models were built again for every block. The model file that S uses in production cannot be tested this way, because it was trained on the parts of these blocks.
+Both models were built again for every block. The model file that the XGBoost model uses in production cannot be tested this way, because it was trained on the parts of these blocks.
 
 **Decision rule, written before the run.** Kumo wins only if all three hold:
 
@@ -39,7 +39,7 @@ Both models were built again for every block. The model file that S uses in prod
 
 ## 2. How the two models work
 
-| | S (XGBoost) | Kumo Tabular |
+| | XGBoost model | Kumo Tabular |
 |---|---|---|
 | Type | 3 × 277 boosted trees, depth 4 | Pretrained transformer, 214 million parameters |
 | Learns from our data by | fitting trees | reading labelled examples at prediction time |
@@ -52,7 +52,7 @@ Both models were built again for every block. The model file that S uses in prod
 
 **Correcting the probabilities.** Both models see far more failures than the factory has, so their raw probabilities are too high. We fix this by multiplying the odds by the share of passes that was kept. For example, in block 1 Kumo's context holds 15.6% of the passes. A raw 10% means odds of 0.111. Times 0.156 that is 0.0174, or a probability of 1.7%.
 
-**XGB-100: separating the model from the columns.** Kumo works with 100 columns and S with 767, so a direct comparison mixes two effects. We therefore also trained XGBoost on Kumo's 100 columns.
+**XGBoost with 100 columns: separating the model from the columns.** Kumo works with 100 columns and the XGBoost model with 767, so a direct comparison mixes two effects. We therefore also trained XGBoost on Kumo's 100 columns.
 
 ## 3. Which one ranks better?
 
@@ -60,19 +60,19 @@ PR-AUC per time block:
 
 | Model | Block 1 | Block 2 | Block 3 | Block 4 | All |
 |---|---|---|---|---|---|
-| S, 767 columns | 0.1457 | 0.1237 | 0.0964 | 0.0827 | 0.1116 |
-| XGB-100 | **0.1466** | 0.1287 | **0.0969** | 0.0852 | 0.1147 |
+| XGBoost model, 767 columns | 0.1457 | 0.1237 | 0.0964 | 0.0827 | 0.1116 |
+| XGBoost with 100 columns | **0.1466** | 0.1287 | **0.0969** | 0.0852 | 0.1147 |
 | Kumo, 100 columns | 0.1334 | **0.1422** | 0.0815 | **0.1012** | **0.1184** |
 
 Is the difference real?
 
 | Comparison | Difference | Interval, resampling parts | Interval, resampling 20 periods |
 |---|---|---|---|
-| Kumo minus S | +0.0068 | +0.0018 to +0.0109 | -0.0049 to +0.0206 |
-| Kumo minus XGB-100 | +0.0036 | -0.0013 to +0.0084 | -0.0076 to +0.0172 |
+| Kumo minus the XGBoost model | +0.0068 | +0.0018 to +0.0109 | -0.0049 to +0.0206 |
+| Kumo minus XGBoost with 100 columns | +0.0036 | -0.0013 to +0.0084 | -0.0076 to +0.0172 |
 
-- **Against S,** the usual interval is above 0. Failures come in bursts, though, so single parts are not independent. When we resample whole periods, the interval includes 0.
-- **On the same columns,** neither interval shows a difference. Part of Kumo's lead over S comes from using fewer columns, which also helped XGBoost.
+- **Against the XGBoost model,** the usual interval is above 0. Failures come in bursts, though, so single parts are not independent. When we resample whole periods, the interval includes 0.
+- **On the same columns,** neither interval shows a difference. Part of Kumo's lead over the XGBoost model comes from using fewer columns, which also helped XGBoost.
 
 By the rule, the first condition is met and the other two are not: Kumo is worse in 2 of 4 blocks, and finds 0.3 points fewer failures at 3% flagged. **The decision is no-go.**
 
@@ -86,9 +86,9 @@ By the rule, the first condition is met and the other two are not: Kumo is worse
 
 | Model | Threshold | Private | Public |
 |---|---|---|---|
-| S | best on our blocks | 0.248 | 0.236 |
+| XGBoost model | best on our blocks | 0.248 | 0.236 |
 | Kumo | best on our blocks | **0.276** | **0.263** |
-| S | cost rule | 0.212 | 0.204 |
+| XGBoost model | cost rule | 0.212 | 0.204 |
 | Kumo | cost rule | 0.198 | 0.187 |
 
 With the best threshold, Kumo looks clearly better. But the Bosch data contains **copies**: some parts appear twice, with nearly the same measurements and neighbouring Ids. Kaggle split the parts at random, so a test part can have a copy with a known result in the training data.
@@ -97,7 +97,7 @@ With the best threshold, Kumo looks clearly better. But the Bosch data contains 
 |---|---|---|
 | All | 1,183,748 | 0.3% |
 | Flagged by both | 3,090 | 10.3% |
-| Flagged only by S | 306 | 27.1% |
+| Flagged only by the XGBoost model | 306 | 27.1% |
 | Flagged only by Kumo | 809 | **62.3%** |
 
 Most of Kumo's extra alerts are parts whose copy failed. Kumo has every known failure in its context at prediction time, so it can recognize a copy. A factory would not have that information: in many pairs, the second record did not exist yet when the first part was checked. Our time blocks keep copies on the same side, and there the advantage is not reliable.
@@ -113,7 +113,7 @@ Almost exactly. Each model flags its riskiest 1% of parts in every block:
 | Failures | Number | Share |
 |---|---|---|
 | Found by both | 737 | 21.1% |
-| Found only by S | 15 | 0.4% |
+| Found only by the XGBoost model | 15 | 0.4% |
 | Found only by Kumo | 20 | 0.6% |
 | Missed by both | 2,728 | 77.9% |
 
@@ -126,7 +126,7 @@ Almost exactly. Each model flags its riskiest 1% of parts in every block:
 
 Yes. We shuffled all columns of one station at a time and measured how much PR-AUC falls:
 
-| Station | Fall, Kumo | Fall, XGB-100 |
+| Station | Fall, Kumo | Fall, XGBoost with 100 columns |
 |---|---|---|
 | L1_S24 | 0.040 | 0.052 |
 | L3_S32 | 0.037 | 0.032 |
@@ -141,7 +141,7 @@ A false alarm costs 10 and a missed failure 500 (assumed values). Flagging a par
 
 | Flagged by | Parts | Failures found | Flagged parts that fail | Cost |
 |---|---|---|---|---|
-| S | 3,144 | 722 (20.6%) | 23.0% | 80.8% |
+| XGBoost model | 3,144 | 722 (20.6%) | 23.0% | 80.8% |
 | Kumo | 3,801 | 736 (21.0%) | 19.4% | 80.7% |
 | Both agree | 2,573 | 708 (20.2%) | **27.5%** | 80.8% |
 
@@ -149,7 +149,7 @@ Kumo finds 14 more failures but flags 657 more parts, so the cost is about the s
 
 **Can the probabilities be trusted?** This table compares the mean prediction, before the shift, with the real failure rate:
 
-| Block | Real rate | S | Kumo |
+| Block | Real rate | XGBoost model | Kumo |
 |---|---|---|---|
 | 1 | 0.91% | 0.76% | 0.96% |
 | 2 | 0.89% | 0.78% | 1.09% |
@@ -160,9 +160,9 @@ Both are too high when failures suddenly become rarer, and Kumo more so: in bloc
 
 ## 7. What does it take to run?
 
-Kumo ran on an RTX 3060 with 12 GB, S on a desktop processor.
+Kumo ran on an RTX 3060 with 12 GB, the XGBoost model on a desktop processor.
 
-| | S | Kumo, 8 sets of examples |
+| | XGBoost model | Kumo, 8 sets of examples |
 |---|---|---|
 | Preparation | 75 s of training | 37 s to read each set |
 | 1 part, online | 0.2 s, with the reasons per station | about 0.9 s* |
@@ -172,7 +172,7 @@ Kumo ran on an RTX 3060 with 12 GB, S on a desktop processor.
 | Service start-up | not measured | about 5 min* |
 | Size on disk | 2 MB | 855 MB |
 
-\* Calculated from measured speeds, not run as such. The times for S cover the whole request for one part, and only the scoring for a batch.
+\* Calculated from measured speeds, not run as such. The times for the XGBoost model cover the whole request for one part, and only the scoring for a batch.
 
 Kumo is fast enough for parts that arrive one by one. It is slow for scoring a long history.
 
@@ -195,9 +195,9 @@ The first three rows follow from our measurements. The last three are our judgem
 
 - **One dataset.** It is anonymized, very sparse and changes over time. This says little about other problems.
 - **One Kumo setting.** We fixed the size, the columns and the number of examples before the run. Tuning might improve it.
-- **The setup favours XGBoost in two ways.** It ranked the 100 columns, and the settings of S were tuned on these same four blocks.
+- **The setup favours XGBoost in two ways.** It ranked the 100 columns, and the settings of the XGBoost model were tuned on these same four blocks.
 - **Only four blocks,** with failures in bursts. A real difference of less than about 0.01 PR-AUC can stay hidden.
-- **Our locked test set is still unread.** It is kept for the final test of S.
+- **Our locked test set is still unread.** It is kept for the final test of the XGBoost model.
 
 ## Where the numbers come from
 
@@ -208,4 +208,4 @@ The first three rows follow from our measurements. The last three are our judgem
 | Same failures, alerts, averaging | [model_overlap.md](results/model_overlap.md) |
 | Stations | [foundation_model_stations.md](results/foundation_model_stations.md) |
 | Rule, sources and limits, written before the run | [foundation_model_plan.md](foundation_model_plan.md) |
-| Kaggle files of S and of Kumo, copies | [kaggle_submission_v3.md](results/kaggle_submission_v3.md), [kaggle_submission_kumo.md](results/kaggle_submission_kumo.md) |
+| Kaggle files of the XGBoost model and of Kumo, copies | [kaggle_submission_v3.md](results/kaggle_submission_v3.md), [kaggle_submission_kumo.md](results/kaggle_submission_kumo.md) |

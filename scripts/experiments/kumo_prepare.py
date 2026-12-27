@@ -4,9 +4,10 @@ Per rolling fold, from its training parts only (docs/foundation_model_plan.md, s
 
 1. pool      every failure and 30% of the passes; route flag, counts, categorical columns and every
              numeric column that is filled in at least 1% of the passes and not constant
-2. columns   the 100 with the highest total gain in XGBoost with the settings of S
+2. columns   the 100 with the highest total gain in XGBoost with the settings of the XGBoost model
 3. contexts  8 draws of 60,000 parts: all failures plus random passes
-4. XGB-100   S on those 100 columns, and once more on the parts of the first draw only
+4. XGBoost with 100 columns   the XGBoost model on those 100 columns, and once more on the parts of
+   the first draw only
 
 Fold 1 also gets a check set for trying the model before the real run. It is made of training parts
 only: the later 15% are the questions, the context comes from the parts before.

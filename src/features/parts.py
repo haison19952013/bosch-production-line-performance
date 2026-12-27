@@ -1,4 +1,4 @@
-"""Read files of raw parts for scoring, and refuse files that S cannot score correctly.
+"""Read files of raw parts for scoring, and refuse files that the model cannot score correctly.
 
 ``parts_from_records`` does the same for parts that arrive one by one, as in a request to the API.
 The columns of a part may be spread over several Parquet files that share ``Id``, like Bosch's
@@ -161,7 +161,9 @@ def parts_from_records(records: list[tuple[int, dict, dict]], spec: FeatureSpec)
             raise BadPartsError(f"part {part} has unknown columns: {_some(unknown)}")
         for c, v in numeric.items():
             x[i, position[c]] = v
-    with np.errstate(over="ignore"):  # S works in float32, where a huge number becomes infinite
+    with np.errstate(
+        over="ignore"
+    ):  # the model works in float32, where a huge number becomes infinite
         infinite = np.isinf(x.astype("float32")).any()
     if infinite:
         raise BadPartsError("infinite values")

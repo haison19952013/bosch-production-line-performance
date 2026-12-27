@@ -15,8 +15,8 @@ from src.model.working_model import WorkingModel
 def station_contributions(model: WorkingModel, x: pd.DataFrame) -> pd.DataFrame:
     """One row per part, one column per station (or ``route flag``, or the total count).
 
-    ``x`` holds the columns of S from ``build_features``. The seeds are averaged. The constant of
-    the model is the same for every part and is left out.
+    ``x`` holds the columns of the XGBoost model from ``build_features``. The seeds are averaged.
+    The constant of the model is the same for every part and is left out.
     """
     data = xgb.DMatrix(x, enable_categorical=True)
     values = np.mean(
