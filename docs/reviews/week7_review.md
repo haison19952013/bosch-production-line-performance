@@ -1,6 +1,6 @@
 # Week 7 review
 
-Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 are done. Subtask 7.5, a detailed document comparing S and the NVIDIA model, is drafted but not finished, so week 7 is not closed yet.
+Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 and 7.7 are done. Subtask 7.5, a detailed document comparing S and the NVIDIA model, is drafted but not finished, and 7.6, the new name for S, has not started, so week 7 is not closed yet.
 
 **Note (24 Dec 2026):** week 8.1 changed the settings of S and its alert rule, and the reports linked below were run again. The numbers in this sheet describe S as it was in week 7, except those of 7.4, which was run on 26 Dec 2026 against the new S. The reports of that time are in git at `20e3e80`.
 
@@ -26,6 +26,7 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 | 7.3 Note for a process engineer | [station_note.md](../station_note.md) | No causes claimed |
 | 7.4 NVIDIA comparison | [plan and limits table](../foundation_model_plan.md), [result](../results/foundation_model.md), [more columns, time and memory](../results/foundation_model_columns.md), [stations](../results/foundation_model_stations.md) | Rule approved and committed before the run |
 | 7.5 Detailed comparison document | [model_comparison.md](../model_comparison.md), [model_overlap.md](../results/model_overlap.md) | **Draft.** Your review is missing |
+| 7.7 Three steps to improve S | [fewer columns](../results/fewer_columns.md), [recent normal value](../results/recent_normal.md), [failures S misses](../results/failure_groups.md), [forest scores](../results/forest_scores.md), [significant samples](../results/significant_samples.md) | Every rule committed before its run |
 | Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 
@@ -85,6 +86,18 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 
 Decision: **no-go**. Two of the three conditions of the rule failed.
 
+**Three steps to improve S (7.7, each version tested once on the four blocks):**
+
+| Version | PR-AUC | Not worse than S in | Recall at 3% alerts | Cost against flagging nothing |
+|---|---|---|---|---|
+| S | 0.1116 | | 0.241 | 80.8% |
+| Step 1: 25 columns | 0.1115 | 2 of 4 blocks | 0.230 | 80.4% |
+| Step 2b: distance to the recent normal value | 0.1118 | 2 of 4 blocks | 0.245 | 80.6% |
+| Step 2c: Isolation Forest scores | 0.1109 | 1 of 4 blocks | 0.237 | 80.7% |
+| Step 3: 5 random passes per failure, noisy failures count half | 0.0975 | 0 of 4 blocks | 0.236 | 81.0% |
+
+Decision: **S is unchanged**. No version passed the rule.
+
 ## 4. Be able to explain, without notes
 
 1. **Why did fewer, smaller trees help?** The default setting fits the few, heavily weighted failures too closely. 200 shallow trees with a low learning rate raised PR-AUC from 0.063 to 0.079 on the same columns. (The overfitting reading is likely, not tested.)
@@ -102,13 +115,15 @@ Decision: **no-go**. Two of the three conditions of the rule failed.
 13. **Its PR-AUC is higher. Why a no-go?** The gain comes from two blocks and turns into a loss in the other two. If whole periods are resampled the interval contains 0. It catches no more failures at 3% alerts and saves no cost.
 14. **Why average eight draws?** Each draw sees all failures but only 7% to 16% of the passes. Single draws range from 0.074 to 0.116; the average reaches 0.118.
 15. **Why did more columns not help Kumo?** The extra columns were ranked lower, they did not help XGBoost either, and Kumo was pretrained on at most 100 columns. (Which of these matters most was not tested.)
+16. **Why does every version in step 3 have a control?** Adding hard passes also adds passes. Only a comparison with the same number of random passes shows whether choosing them helped. It did not: better in 3 of 6 rounds, worse in 3.
+17. **Why did step 3 look good while choosing and then lose in all four blocks?** It was chosen on the last 15% of the training parts, a short time with few failures. The gain there (+0.0065) did not carry over to later parts (-0.0140).
 
 ## 5. To do and record (yours)
 
 - **Toy demo (the plan's practice item):** make a small dataset with two correlated features where only one drives the label. Compute gain, permutation and SHAP, and show where they disagree. Then drop one feature, refit and compare. Together with the station summary, this completes the plan's interpretation notebook.
 - **Interview, aloud, about 2 minutes:** "How do you determine feature importance, and what are its limits?" Suggested order: the three measures and what each one asks, one Bosch example where each misled, the refit check, stability over time, and importance is not cause.
 - **Plan materials:** the scikit-learn page on permutation importance and the SHAP introduction. Tick them in the sheet when read.
-- **Google Sheet:** mark 7.1 to 7.4, and add 7.5.
+- **Google Sheet:** mark 7.1 to 7.4 and 7.7, and add 7.5 and 7.6.
 - **Review** the draft of 7.5.
 - **Decide:** the score with and without S38 (section 7).
 
@@ -128,6 +143,7 @@ Decision: **no-go**. Two of the three conditions of the rule failed.
 
 - **7.4** tested one setting of the large model. The columns were ranked by XGBoost, which favours XGBoost. Kumo Relational was not tried.
 - **Fewer columns:** XGBoost with the 100 best columns per fold is slightly better than S (+0.0032, 4 of 4 blocks) at about the same cost. It was seen in a side comparison, not chosen by a rule.
+- **Significant samples (7.7, step 3):** hard passes were compared with random ones only on the last 15% of the training parts, never on the four blocks. S got its 33 passes per failure from those blocks (week 8.1), so they favour S.
 - **S38 (proposal, your decision):** report the final week 8 score with and without its four columns, because part of the gain (0.0134 PR-AUC) comes from recognizing repeat records.
 - **Raw column list:** it was chosen by fill rate, without labels, on a window that overlaps blocks 1 and 2 and part of block 3. The effect is probably small, but was not measured.
 - **Depth 3** was the shallowest depth tested. Shallower trees are a candidate for 8.1.
@@ -135,7 +151,7 @@ Decision: **no-go**. Two of the three conditions of the rule failed.
 - **Workload:** the rule flags about 16 to 400 parts per batch of 14,200.
 - **Intervals** of 7.1 to 7.3 resample parts only. The time-block version exists since 7.4 (`time_block_interval`).
 - The alert rule depends on the assumed cost ratio of 1:50.
-- Our test split was not read in week 7. 7.4 is decided, so the one-shot final test (8.3) can follow after 7.5.
+- Our test split was not read in week 7. 7.4 is decided, so the one-shot final test (8.3) can follow after 7.5 and 7.6.
 
 ## 8. Rebuild from scratch
 
