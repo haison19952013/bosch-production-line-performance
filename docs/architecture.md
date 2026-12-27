@@ -135,6 +135,8 @@ Details: [monitoring_check.md](results/monitoring_check.md).
 - **Waiting for proof costs more than it saves.** In the replay the proof came one batch later, after the worst batch of the burst. Check a new model for errors before it is used, but do not ask it to win first.
 - **It needs results quickly.** With results that arrive later the gain shrinks ([retraining_checks.md](results/retraining_checks.md)).
 
+- **The final test showed no gain.** Retrained or not, the model caught the same 103 failures ([final_test.md](results/final_test.md)). That period had no new pattern that the model could learn. Retraining is cheap, so we keep the advice as protection against the next burst, not as a promised gain.
+
 Nothing in this repository retrains by itself: this is the recommended way to run it. Details: [replay.md](results/replay.md).
 
 ## Changing the model
