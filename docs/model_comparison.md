@@ -197,7 +197,7 @@ The first three rows follow from our measurements. The last three are our judgem
 - **One Kumo setting.** We fixed the size, the columns and the number of examples before the run. Tuning might improve it.
 - **The setup favours XGBoost in two ways.** It ranked the 100 columns, and the settings of the XGBoost model were tuned on these same four blocks.
 - **Only four blocks,** with failures in bursts. A real difference of less than about 0.01 PR-AUC can stay hidden.
-- **Our locked test set is still unread.** It is kept for the final test of the XGBoost model.
+- **The final test covers only the XGBoost model.** On the last 20% of the parts it scores much lower than on these blocks: PR-AUC 0.030, cost 90.9% ([final_test.md](results/final_test.md)). Kumo was not scored there, so we do not know whether it would have held up better.
 
 ## Where the numbers come from
 

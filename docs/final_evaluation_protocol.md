@@ -2,6 +2,8 @@
 
 **Status: approved by the user, 27 December 2026** (written the same day, before the run)
 
+**The run is done** (27 December 2026): [result](results/final_test.md). Nothing below was changed after the approval.
+
 **Code commit:** `e421dc92145c913e95ccaa19bc1aa572f653f5c2`
 
 This page fixes what will be tested, how it is scored and what may be concluded, before any result is seen. The test runs **once**. Its result changes nothing in the model.
