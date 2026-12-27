@@ -1,6 +1,6 @@
 # Week 8 review
 
-Use this to check week 8 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8 in [plan.md](../plan.md). Subtasks 8.1 and 8.2 are done. The final test (8.3) waits for the NVIDIA comparison (7.4), and the model card and case study (8.4) wait for the final test. So week 8 is **not closed yet**, and this sheet gets an update when it is.
+Use this to check week 8 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8 in [plan.md](../plan.md). Subtasks 8.1 to 8.3 are done. Training on all labelled parts (8.3b) and the model card and case study (8.4) are open. So week 8 is **not closed yet**, and this sheet gets an update when it is.
 
 The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1 changed the model, so 8.2 was run again. All numbers here are from the second run unless marked "old XGBoost model".
 
@@ -9,7 +9,7 @@ The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1
 | The plan says | Status |
 |---|---|
 | Answer every self-test question due by week 8 aloud, average at or above the pass mark (4) | **Yours to do.** Questions 1 to 13 in section 7 of the plan |
-| The final test report comes from one run of the pre-registered pipeline | **Waiting.** 8.3 starts after 7.4 has a go or no-go |
+| The final test report comes from one run of the pre-registered pipeline | **Done** 27 Dec 2026: [final_test.md](../results/final_test.md) |
 
 ## 2. Deliverables
 
@@ -23,8 +23,9 @@ The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1
 | 8.2 Error analysis | [error_analysis.md](../results/error_analysis.md), [s24_burst.md](../results/s24_burst.md) | By slice, block and line; worst misses and false alarms |
 | 8.2 Retraining test | [retraining_probe.md](../results/retraining_probe.md), [retraining_checks.md](../results/retraining_checks.md) | Uses only labels known at that moment |
 | Kaggle files | [kaggle_submission_v3.md](../results/kaggle_submission_v3.md) | Submitted, scores in section 3 |
-| 8.3 Protocol and final test | **Not started** | Waits for 7.4 |
-| 8.4 Model card and case study | **Not started** | Waits for 8.3 |
+| 8.3 Protocol and final test | [protocol](../final_evaluation_protocol.md), [final_test.md](../results/final_test.md), [rehearsal](../results/final_test_rehearsal.md) | Approved before the run, run once |
+| 8.3b Model trained on all labelled parts | **Not started** | After the test |
+| 8.4 Model card and case study | **Not started** | Can start now |
 | Your own bootstrap | **Not done. Yours to do.** | Section 5 |
 | Mock interview 1 | **Not done. Yours to do.** | Section 5 |
 
@@ -96,6 +97,21 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 | Week 7 XGBoost model, cost rule | 0.222 | 0.213 | 0.234 |
 | Neighbour model (record copies, benchmark only) | 0.237 | 0.244 | about 0.26 |
 
+**The final test (8.3)**, one run on the last 20% of the parts:
+
+| | Four blocks | Rehearsal (valid) | **Final test** |
+|---|---|---|---|
+| Failure rate | 0.616% | 0.308% | 0.407% |
+| PR-AUC | 0.1116 | 0.0807 | **0.0301** (0.0171 to 0.0517) |
+| MCC | 0.213 | 0.191 | **0.108** |
+| Failures caught | 722 of 3,500 | 141 of 728 | **103 of 964** |
+| Cost | 80.8% | 82.2% | **90.9%** (87.1% to 94.1%) |
+| Failure rate on the special route | 20.5% | 13.2% | 8.6% |
+| Share of all failures on that route | 17.2% | 19.2% | 11.1% |
+| Cost of flagging that whole route, no model | 84.1% | 83.3% | 91.2% |
+
+The last three rows were worked out after the result was seen. They describe the drop and are not part of the protocol.
+
 ## 4. Be able to explain, without notes
 
 1. **What does under-sampling change, and what must you fix afterwards?** It makes training faster and shifts the predicted probabilities up. The odds correction brings them back, so that 1.96% still means what it should. The evaluation blocks are never resampled.
@@ -110,6 +126,8 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 10. **Why does frequent retraining help?** Nearly all of the gain comes from one burst at S24 in block 1. A frozen model had not seen that pattern. In blocks 2 to 4 the gain is 9 more failures and 77 more false alarms.
 11. **What do delayed labels do to it?** In block 1 the cost is 62.2% with the assumed delay of 4.49, 70.3% at 10, 75.6% at 40, and 77.1% with no retraining inside the block. Slow labels remove most of the benefit.
 12. **Why did the Kaggle score go up for one file and down for the other?** MCC does not know our costs. The cost rule flags nearly twice as many parts (6,505 against 3,396) because a miss costs 50 times a false alarm. Kaggle also mixes its parts in time with ours, so its score says little about later production.
+13. **Why is the final score so much lower than on the blocks?** Part of it is the period: the special route fails less often there (8.6% against 20.5%) and holds fewer of the failures, and the model finds almost nothing else. Part may be luck from choosing on the blocks. The test cannot separate the two.
+14. **Is the model better than a simple rule?** On cost, barely. Flagging the whole special route costs 91.2%, the model 90.9%. The logistic regression of week 2 also cost 90.9% on this period. The new model ranks better (PR-AUC 0.0301 against 0.0166).
 
 ## 5. To do and record (yours)
 
@@ -119,7 +137,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 - **Mock interview 1 (45 minutes), recorded:** classification, imbalance, XGBoost, leakage.
 - **Checkpoint 1:** rate self-test questions 1 to 13. This week adds 12 (noisy or delayed labels, use 10 and 11 above) and 13 (tuning without overfitting, use 5 to 7 above).
 - **Google Sheet:** mark 8.1 and 8.2 as done, 8.3 and 8.4 as waiting.
-- **Decide (section 7):** the two questions about the final test.
+- **Read** [final_test.md](../results/final_test.md) and explain the drop in your own words.
 
 ## 6. Things that went wrong or surprised us
 
@@ -132,15 +150,16 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 
 ## 7. Open items and caveats
 
-- **Decision 1 (yours):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often? Recommended: yes, because they answer different questions.
-- **Decision 2 (yours):** also report the final score without the S38 columns? Recommended: yes, because nearly all records there are repeat records.
+- **Decision 1 (made 27 Dec 2026: yes):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often. They answer different questions.
+- **Decision 2 (made 27 Dec 2026: yes):** also report the final score without the S38 columns, because nearly all records there are repeat records.
+- **Next:** 8.3b trains the final model on all labelled parts, then 8.4.
 - **7.4 (NVIDIA)** needs a better network and your approval of its decision rule. It holds up 8.3 and 8.4. Week 8b (the product core) can start now.
 - **Edge of the search space:** four of the chosen settings lie at the edge of the ranges we searched, so better ones may exist outside. We did not search again, because more tries on the same blocks make lucky wins more likely.
 - **The alert rule needs labels that keep arriving.** Without them, use 1.96% without the shift.
 - **The alert rule depends on the assumed cost ratio** of 1:50.
 - **The S24 band was read off the failures afterwards.** It explains block 1 and is not a feature or a rule.
 - **The old scores cannot be rebuilt with today's code.** `working_model_fold_scores_week7.parquet` is needed by the sampling and search scripts. If it is lost, run `operating_point.py` from commit `20e3e80` and rename its output.
-- Our test split was not read in week 8.
+- Our test split was read once in week 8, by the final test. It cannot serve as a fresh test again.
 
 ## 8. Rebuild from scratch
 
@@ -165,7 +184,7 @@ Run the heavy scripts one after another. `src.build` needs the raw CSV files con
 
 - You can answer section 4 aloud, and mock interview 1 is recorded.
 - Self-test questions 1 to 13 average at least 4.
-- 7.4 has a go or no-go, the final protocol is committed, and the final test was run once.
+- 7.4 has a go or no-go, the final protocol is committed, and the final test was run once (all done).
 - The model card and the case study are written.
 
 Week 8b does not have to wait for these.
