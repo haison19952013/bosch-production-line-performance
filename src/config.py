@@ -7,7 +7,9 @@ name                        folder name of the saved models, ``models/<name>/``;
                             it was ``model_s``, and old notes call the model "S"
 legitimacy_class            ``part_only``: the XGBoost model uses only the part's own row, never
                             ``Id`` or copies
-training.window             ``train+valid``, or ``fold 1`` to ``fold 4`` (training parts of a fold)
+training.window             ``all`` since the final test (week 8.3): every labelled part with a
+                            timestamp; ``train+valid``; or ``fold 1`` to ``fold 4`` (training parts
+                            of a fold)
 training.pool_pct           percent of the passes (hash of ``Id``) that the sampler draws from
 training.failures_per_pass  class mix after under-sampling
 training.seeds              one model per seed; the scores are averaged

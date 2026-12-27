@@ -2,7 +2,7 @@
   "name": "part_failure_xgb",
   "legitimacy_class": "part_only",
   "training": {
-    "window": "train+valid",
+    "window": "all",
     "pool_pct": 30,
     "failures_per_pass": 0.03,
     "seeds": [0, 1, 2]

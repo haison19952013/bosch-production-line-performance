@@ -6,8 +6,10 @@ Usage:
     uv run python src/train.py --window "fold 4"                # training parts of a rolling fold
     uv run python src/train.py --allow-dirty                    # with uncommitted changes
 
-The run stops when a data file differs from docs/data/data_manifest.json, when a part of our own
-test split would be used, or when the code has uncommitted changes (the saved commit would not
+The window ``all`` uses our own test split too. That is for the model in use, made after the final
+test (docs/results/final_test.md); it leaves no labelled part to test this model on. Every other
+window stops on a part of the test split. The run also stops when a data file differs from
+docs/data/data_manifest.json, or when the code has uncommitted changes (the saved commit would not
 describe the code that ran). A finished run is added to the list that src/runs.py shows.
 """
 
@@ -46,13 +48,17 @@ LIBRARIES = ("xgboost", "imbalanced-learn", "scikit-learn", "numpy", "pandas", "
 
 
 def window_positions(tl: pd.DataFrame, window: str) -> np.ndarray:
-    """Row positions of the parts to train on; never a part of the test split."""
+    """Row positions of the parts to train on. Only ``all`` may hold parts of the test split."""
+    if window == "all":
+        return np.flatnonzero(tl.t_min.notna())
     if window == "train+valid":
         pos = pool_positions(tl)
     else:
         folds = {f.name: f.train for f in rolling_folds(tl)}
         if window not in folds:
-            raise ValueError(f"unknown window {window!r}; use 'train+valid' or {list(folds)}")
+            raise ValueError(
+                f"unknown window {window!r}; use 'all', 'train+valid' or {list(folds)}"
+            )
         pos = folds[window]
     assert_no_test(tl.split.to_numpy()[pos])
     return pos

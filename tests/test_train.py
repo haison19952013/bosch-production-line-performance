@@ -24,6 +24,13 @@ def test_windows_hold_no_test_part_and_folds_grow(timeline):
     assert folds[-1].max() < 0.85 * 800
 
 
+def test_only_the_window_all_holds_test_parts_and_none_without_a_time(timeline):
+    timeline.loc[5, ["t_min", "t_max", "split"]] = [np.nan, np.nan, "excluded"]
+    everything = train.window_positions(timeline, "all")
+    assert len(everything) == 999 and 5 not in everything
+    assert (timeline.split.iloc[everything] == "test").sum() == 200
+
+
 def test_unknown_window_and_test_parts_stop_the_run(timeline, monkeypatch):
     with pytest.raises(ValueError, match="unknown window"):
         train.window_positions(timeline, "test")

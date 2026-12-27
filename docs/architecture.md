@@ -30,7 +30,7 @@ flowchart TD
 |---|---|
 | `config.json` | All settings of the XGBoost model: training, XGBoost, alert rule |
 | [src/build.py](../src/build.py) | Makes the time split and the feature tables from the Parquet files |
-| [src/train.py](../src/train.py) | Fits the XGBoost model and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
+| [src/train.py](../src/train.py) | Fits the XGBoost model and saves it as one folder. Stops on uncommitted code or changed data files. The window `all` in the settings uses every labelled part; any other window stops on a part of the test split |
 | [src/registry.py](../src/registry.py) | Says which saved model is in use, and goes back to the one before |
 | [src/runs.py](../src/runs.py) | Opens the list of all training and fold runs |
 | [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of the XGBoost model. Reads nothing but the part's own row |

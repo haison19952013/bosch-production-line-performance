@@ -1,6 +1,6 @@
 # Week 8 review
 
-Use this to check week 8 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8 in [plan.md](../plan.md). Subtasks 8.1 to 8.3 are done. Training on all labelled parts (8.3b) and the model card and case study (8.4) are open. So week 8 is **not closed yet**, and this sheet gets an update when it is.
+Use this to check week 8 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8 in [plan.md](../plan.md). Subtasks 8.1 to 8.3b are done. The model card and case study (8.4) are open. So week 8 is **not closed yet**, and this sheet gets an update when it is.
 
 The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1 changed the model, so 8.2 was run again. All numbers here are from the second run unless marked "old XGBoost model".
 
@@ -24,7 +24,7 @@ The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1
 | 8.2 Retraining test | [retraining_probe.md](../results/retraining_probe.md), [retraining_checks.md](../results/retraining_checks.md) | Uses only labels known at that moment |
 | Kaggle files | [kaggle_submission_v3.md](../results/kaggle_submission_v3.md) | Submitted, scores in section 3 |
 | 8.3 Protocol and final test | [protocol](../final_evaluation_protocol.md), [final_test.md](../results/final_test.md), [rehearsal](../results/final_test_rehearsal.md) | Approved before the run, run once |
-| 8.3b Model trained on all labelled parts | **Not started** | After the test |
+| 8.3b Model trained on all labelled parts | [kaggle_submission_v4.md](../results/kaggle_submission_v4.md) | In use as `part_failure_xgb/20261227-082113`; it has no honest score of its own |
 | 8.4 Model card and case study | **Not started** | Can start now |
 | Your own bootstrap | **Not done. Yours to do.** | Section 5 |
 | Mock interview 1 | **Not done. Yours to do.** | Section 5 |
@@ -152,7 +152,7 @@ The last three rows were worked out after the result was seen. They describe the
 
 - **Decision 1 (made 27 Dec 2026: yes):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often. They answer different questions.
 - **Decision 2 (made 27 Dec 2026: yes):** also report the final score without the S38 columns, because nearly all records there are repeat records.
-- **Next:** 8.3b trains the final model on all labelled parts, then 8.4.
+- **Next:** the model card and the case study (8.4).
 - **7.4 (NVIDIA)** needs a better network and your approval of its decision rule. It holds up 8.3 and 8.4. Week 8b (the product core) can start now.
 - **Edge of the search space:** four of the chosen settings lie at the edge of the ranges we searched, so better ones may exist outside. We did not search again, because more tries on the same blocks make lucky wins more likely.
 - **The alert rule needs labels that keep arriving.** Without them, use 1.96% without the shift.
