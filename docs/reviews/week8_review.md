@@ -119,7 +119,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 - **Mock interview 1 (45 minutes), recorded:** classification, imbalance, XGBoost, leakage.
 - **Checkpoint 1:** rate self-test questions 1 to 13. This week adds 12 (noisy or delayed labels, use 10 and 11 above) and 13 (tuning without overfitting, use 5 to 7 above).
 - **Google Sheet:** mark 8.1 and 8.2 as done, 8.3 and 8.4 as waiting.
-- **Decide (section 7):** the two questions about the final test.
+- **Approve or change** [the protocol of the final test](../final_evaluation_protocol.md).
 
 ## 6. Things that went wrong or surprised us
 
@@ -132,8 +132,9 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 
 ## 7. Open items and caveats
 
-- **Decision 1 (yours):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often? Recommended: yes, because they answer different questions.
-- **Decision 2 (yours):** also report the final score without the S38 columns? Recommended: yes, because nearly all records there are repeat records.
+- **Decision 1 (made 27 Dec 2026: yes):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often. They answer different questions.
+- **Decision 2 (made 27 Dec 2026: yes):** also report the final score without the S38 columns, because nearly all records there are repeat records.
+- **The final test waits for your approval** of [the protocol](../final_evaluation_protocol.md). After it, 8.3b trains the final model on all labelled parts.
 - **7.4 (NVIDIA)** needs a better network and your approval of its decision rule. It holds up 8.3 and 8.4. Week 8b (the product core) can start now.
 - **Edge of the search space:** four of the chosen settings lie at the edge of the ranges we searched, so better ones may exist outside. We did not search again, because more tries on the same blocks make lucky wins more likely.
 - **The alert rule needs labels that keep arriving.** Without them, use 1.96% without the shift.
