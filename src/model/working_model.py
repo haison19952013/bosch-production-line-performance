@@ -49,11 +49,16 @@ class WorkingModel:
         return odds_correction(raw, self.pass_share, 1.0)
 
 
-def undersample(x: pd.DataFrame, y: np.ndarray, n_passes: int, seed: int):
-    """All failures and ``n_passes`` random passes (imbalanced-learn), as (x, y)."""
+def draw_rows(y: np.ndarray, n_passes: int, seed: int) -> np.ndarray:
+    """Row positions of all failures and ``n_passes`` random passes (imbalanced-learn)."""
     sampler = RandomUnderSampler(sampling_strategy={0: n_passes}, random_state=seed)
     sampler.fit_resample(np.arange(len(y)).reshape(-1, 1), y)  # row numbers only, to save memory
-    rows = sampler.sample_indices_
+    return sampler.sample_indices_
+
+
+def undersample(x: pd.DataFrame, y: np.ndarray, n_passes: int, seed: int):
+    """The parts of ``draw_rows``, as (x, y)."""
+    rows = draw_rows(y, n_passes, seed)
     return x.iloc[rows].reset_index(drop=True), y[rows]
 
 

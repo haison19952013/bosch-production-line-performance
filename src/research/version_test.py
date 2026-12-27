@@ -71,32 +71,37 @@ def choose(folds: list[dict[str, float]]) -> tuple[pd.DataFrame, str]:
     return table, best
 
 
-def blocks_report(df: pd.DataFrame, name: str) -> list[str]:
-    """Report lines for version ``name``; ``df`` has Id, fold, Response and its probability p."""
+def blocks_report(df: pd.DataFrame, name: str, control: str | None = None) -> list[str]:
+    """Report lines for version ``name``; ``df`` has Id, fold, Response and its probability p.
+
+    With a ``control``, its probability is in the column of that name, and the new version must also
+    have the higher pooled PR-AUC of the two.
+    """
     old = pd.read_parquet(PARQUET / SCORES)
     same_parts(df, old)
     t = load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy()
-    c = Comparison(df.assign(s=old.p.to_numpy()), {"S": "s", name: "p"}, t)
+    names = {"S": "s", **({control: control} if control else {}), name: "p"}
+    c = Comparison(df.assign(s=old.p.to_numpy()), names, t)
     low, _ = c.parts_interval(name, "S")
     blocks, recall = c.not_worse(name, "S"), c.recall3[name] - c.recall3["S"]
-    ok = [low > 0, blocks >= 3, recall >= 0]
+    rows = [
+        ("95% interval of the PR-AUC difference is above 0", f"starts at {low:+.4f}", low > 0),
+        ("not worse in at least 3 of 4 blocks", f"{blocks} of 4", blocks >= 3),
+        ("recall at 3% alerts does not fall", f"{recall:+.4f}", recall >= 0),
+    ]
+    if control:
+        gain = c.metrics[name]["pr_auc"] - c.metrics[control]["pr_auc"]
+        rows.append(("higher PR-AUC than its control", f"{gain:+.4f}", gain > 0))
+    ok = [r[2] for r in rows]
     checks = pd.DataFrame(
-        {
-            "condition": [
-                "95% interval of the PR-AUC difference is above 0",
-                "not worse in at least 3 of 4 blocks",
-                "recall at 3% alerts does not fall",
-            ],
-            "found": [f"starts at {low:+.4f}", f"{blocks} of 4", f"{recall:+.4f}"],
-            "met": ["yes" if v else "**no**" for v in ok],
-        }
+        {"condition": a, "found": b, "met": "yes" if v else "**no**"} for a, b, v in rows
     )
     return [
         "## The chosen version on the four evaluation blocks",
         "",
         md_table(c.table()),
         "",
-        md_table(pd.DataFrame([c.gap(name, "S")])),
+        md_table(pd.DataFrame([c.gap(name, m) for m in names if m != name])),
         "",
         md_table(checks),
         "",
