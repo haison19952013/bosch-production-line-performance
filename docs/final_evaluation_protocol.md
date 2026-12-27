@@ -1,6 +1,6 @@
 # Protocol for the final test of the XGBoost model
 
-**Status: waiting for approval** (written 27 December 2026)
+**Status: approved by the user, 27 December 2026** (written the same day, before the run)
 
 **Code commit:** `e421dc92145c913e95ccaa19bc1aa572f653f5c2`
 
