@@ -9,6 +9,8 @@
 | [station_note.md](station_note.md) | Week 7: one page for a process engineer on which stations the model relies on, and what the data cannot say | by hand, from the results |
 | [foundation_model_plan.md](foundation_model_plan.md) | Week 7.4: plan for comparing NVIDIA Kumo Tabular with the working model, with the answered limits table. Done 26 Dec 2026, no-go ([result](results/foundation_model.md), [columns, time and memory](results/foundation_model_columns.md), [stations](results/foundation_model_stations.md)) | drafted by a research subagent |
 | [model_comparison.md](model_comparison.md) | Week 7.5: The XGBoost model against NVIDIA Kumo Tabular, for ML practitioners who do not know this project (draft) | by hand, from the results |
+| [case_study.md](case_study.md) | Week 8.4: one page for a portfolio, for people who do not know the project (draft) | by hand |
+| [model_card.md](model_card.md) | Week 8.4: what the model in use does, how well, and when not to use it (draft) | by hand |
 | [final_evaluation_protocol.md](final_evaluation_protocol.md) | Week 8.3: what the final test measures and what may be concluded, written before the run ([result](results/final_test.md), [rehearsal](results/final_test_rehearsal.md)) | by hand |
 | [architecture.md](architecture.md) | Week 8c: how the model is trained, saved, served and tested, for engineers new to the repository | by hand |
 | [metric_rationale.md](metric_rationale.md) | Why PR-AUC, MCC, recall at an alert rate and cost (week 2 deliverable) | by hand |
