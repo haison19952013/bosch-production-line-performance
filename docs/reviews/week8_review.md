@@ -94,6 +94,8 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 |---|---|---|---|
 | New XGBoost model, MCC-best threshold (9.88%) | **0.248** | **0.236** | 0.259 |
 | New XGBoost model, cost rule | 0.212 | 0.204 | 0.216 |
+| Final model (all labelled parts, 8.3b), MCC-best threshold | 0.245 | 0.237 | not known |
+| Final model, cost rule | 0.213 | 0.202 | not known |
 | Week 7 XGBoost model, cost rule | 0.222 | 0.213 | 0.234 |
 | Neighbour model (record copies, benchmark only) | 0.237 | 0.244 | about 0.26 |
 
