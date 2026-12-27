@@ -1,24 +1,24 @@
 """Week 7.7, step 2b: does it help to know how far a measurement is from its recent normal value?
 
-For every raw column of S and every part: the value minus the median of the last 1,000 (or 10,000)
-values of that column, over parts whose last measurement came before that of the part. No results
-are used, so nothing has to wait for them. Versions:
+For every raw column of the XGBoost model and every part: the value minus the median of the last
+1,000 (or 10,000) values of that column, over parts whose last measurement came before that of the
+part. No results are used, so nothing has to wait for them. Versions:
 
-  add 1,000, add 10,000           S plus the 702 differences
+  add 1,000, add 10,000           the XGBoost model plus the 702 differences
   instead 1,000, instead 10,000   the differences in place of the 702 raw columns
 
 Rule, written before the run (docs/plan.md, 7.7):
 
-- Every version and S are fitted on the training parts of a fold without their last 15%, and scored
-  on these 15% (passes weighted up to their real number). The version with the highest mean PR-AUC
-  over the four folds is chosen. If S is the highest, the test ends there and the evaluation blocks
-  are not used.
+- Every version and the XGBoost model are fitted on the training parts of a fold without their last
+  15%, and scored on these 15% (passes weighted up to their real number). The version with the
+  highest mean PR-AUC over the four folds is chosen. If the XGBoost model is the highest, the test
+  ends there and the evaluation blocks are not used.
 - The chosen version is fitted on all training parts of each fold and scored on the four blocks. It
-  replaces S if: the 95% paired interval of pooled PR-AUC is above 0, it is not worse in at least 3
-  of 4 blocks, and recall at 3% alerts does not fall.
+  replaces the XGBoost model if: the 95% paired interval of pooled PR-AUC is above 0, it is not
+  worse in at least 3 of 4 blocks, and recall at 3% alerts does not fall.
 
-Settings of S, three seeds. Train and valid parts only; the test split is never read. The
-differences are kept in data/parquet/recent/. Writes docs/results/recent_normal.md.
+Settings of the XGBoost model, three seeds. Train and valid parts only; the test split is never
+read. The differences are kept in data/parquet/recent/. Writes docs/results/recent_normal.md.
 
 Usage: uv run python scripts/experiments/recent_normal.py differences   (once)
        uv run python scripts/experiments/recent_normal.py choose
@@ -86,7 +86,7 @@ def differences() -> None:
 
 
 def with_differences(x: pd.DataFrame, ids: np.ndarray, version: str) -> pd.DataFrame:
-    """The columns of a version for the parts ``ids``, given the columns of S for them."""
+    """The columns of a version for the parts ``ids``, given the columns of the model for them."""
     how, w = VERSIONS[version]
     kept = kept_columns()
     rows = pd.Index(pd.read_parquet(FOLDER / "ids.parquet").Id).get_indexer(ids)
@@ -98,9 +98,9 @@ def with_differences(x: pd.DataFrame, ids: np.ndarray, version: str) -> pd.DataF
 
 
 def inner_scores(k: int) -> dict[str, float]:
-    """PR-AUC of S and every version on the last 15% of the training parts of fold ``k``."""
+    """PR-AUC of the model and every version on the last 15% of the training parts of fold ``k``."""
     d = inner_data(k)
-    out = {"S": d.score(d.x)}
+    out = {"XGBoost model": d.score(d.x)}
     out |= {n: d.score(with_differences(d.x, d.ids, n)) for n in VERSIONS}
     print(f"fold {k + 1}: {out}", flush=True)
     return out
@@ -135,8 +135,11 @@ def compare() -> None:
         md_table(inner),
         "",
     ]
-    if best == "S":
-        text += ["**No version beats S here, so the evaluation blocks were not used. S stays.**"]
+    if best == "XGBoost model":
+        text += [
+            "**No version beats the XGBoost model here, so the evaluation blocks were not "
+            "used. The XGBoost model stays.**"
+        ]
     else:
         with ProcessPoolExecutor(WORKERS) as pool:
             df = pd.concat(pool.map(partial(block_scores, version=best), range(4)))

@@ -1,4 +1,4 @@
-"""Which training parts carry information? (tested in week 7.7, step 3, not in S)
+"""Which training parts carry information? (tested in week 7.7, step 3, not in the XGBoost model)
 
 ``pass_rounds`` starts with every failure and a few random passes and adds passes in rounds. Half of
 the new ones are those the model of the round before scores highest (hard: they look like failures),
@@ -19,7 +19,7 @@ from src.model.working_model import PARAMS
 from src.research.forest_features import forest_columns
 
 STEP = 5  # passes per failure in the first set, and added in every round
-PASSES_OF_S = 33  # about what S uses
+USUAL_PASSES = 33  # about what the XGBoost model uses
 
 
 def matrix(x: pd.DataFrame) -> xgb.DMatrix:
@@ -29,7 +29,7 @@ def matrix(x: pd.DataFrame) -> xgb.DMatrix:
 def fit_rows(
     x: pd.DataFrame, y: np.ndarray, rows: np.ndarray, weight: np.ndarray, seed: int
 ) -> xgb.Booster:
-    """One model with the XGBoost settings of S on the given rows."""
+    """One model with the settings of the XGBoost model on the given rows."""
     model = xgb.XGBClassifier(random_state=seed, enable_categorical=True, **PARAMS)
     return model.fit(x.iloc[rows], y[rows], sample_weight=weight[rows]).get_booster()
 
@@ -81,8 +81,9 @@ def stop_round(means: list[float], patience: int = 2) -> int:
 def shift_to_rate(p: np.ndarray, own: np.ndarray, own_weight: np.ndarray, rate: float):
     """``p`` with its odds multiplied so that the training parts ``own`` average ``rate``.
 
-    Hard passes and lighter failures change the class mix unevenly, so the correction of S for its
-    random draw does not apply. S has the same property: on its training parts the mean is the rate.
+    Hard passes and lighter failures change the class mix unevenly, so the correction of the XGBoost
+    model for its random draw does not apply. The XGBoost model has the same property: on its
+    training parts the mean is the rate.
     """
     low, high = -20.0, 20.0
     for _ in range(60):
@@ -107,7 +108,7 @@ def unseen_ranks(
         part = rng.permutation(group.max() + 1)[group] % folds
         for k in range(folds):
             f, p = (np.flatnonzero((y == v) & (part != k)) for v in (1, 0))
-            p = rng.choice(p, min(PASSES_OF_S * len(f), len(p)), replace=False)
+            p = rng.choice(p, min(USUAL_PASSES * len(f), len(p)), replace=False)
             model = fit_rows(x, y, np.concatenate([f, p]), np.ones(len(y)), r)
             held = np.flatnonzero(part == k)
             score = model.predict(matrix(x.iloc[held]))

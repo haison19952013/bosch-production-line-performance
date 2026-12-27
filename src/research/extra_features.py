@@ -1,4 +1,4 @@
-"""Features that were tested and are not in S: timing, paths and missing-value flags."""
+"""Features that were tested and are not in the model: timing, paths and missing-value flags."""
 
 import warnings
 

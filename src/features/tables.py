@@ -1,8 +1,8 @@
 """Read the saved Parquet tables: features, labels, the sampling rule and the categorical levels.
 
-The columns of S are the route flag, the route counts, the raw numeric columns kept by the
-train-only rule (``scripts/features/select_columns.py``) and the categorical columns. The sampling
-rule keeps every failure and a fixed share of passes, chosen by a hash of ``Id``
+The columns of the XGBoost model are the route flag, the route counts, the raw numeric columns kept
+by the train-only rule (``scripts/features/select_columns.py``) and the categorical columns. The
+sampling rule keeps every failure and a fixed share of passes, chosen by a hash of ``Id``
 (``scripts/data/make_sample.py``).
 """
 

@@ -1,5 +1,5 @@
 {
-  "name": "model_s",
+  "name": "part_failure_xgb",
   "legitimacy_class": "part_only",
   "training": {
     "window": "train+valid",

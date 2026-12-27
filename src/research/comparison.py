@@ -79,7 +79,8 @@ def load_draws(
     """What ``kumo_score.py run`` saved below ``data``: scores per part, costs, single draws.
 
     The probabilities of the draws are averaged (column ``kumo``) and then corrected once for the
-    extra failures in the context, as S does over its seeds. The single draws are corrected too.
+    extra failures in the context, as the XGBoost model does over its seeds. The single draws are
+    corrected too.
     """
     parts, costs, single = [], [], []
     for k in range(1, 5):

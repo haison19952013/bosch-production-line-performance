@@ -17,12 +17,12 @@ Columns shared by the honest and the leaky selection per fold (all failures): [1
 
 | configuration | block 1 | block 2 | block 3 | block 4 | pooled PR-AUC | recall@1% | recall@3% |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| S | 0.1006 | 0.0467 | 0.0519 | 0.0748 | 0.0608 | 0.162 | 0.188 |
-| S + route encoding (leaky) | 0.1380 | 0.0752 | 0.0736 | 0.1209 | 0.0984 | 0.194 | 0.221 |
-| S + route encoding (honest) | 0.1048 | 0.0547 | 0.0611 | 0.0742 | 0.0684 | 0.161 | 0.187 |
+| XGBoost model | 0.1006 | 0.0467 | 0.0519 | 0.0748 | 0.0608 | 0.162 | 0.188 |
+| XGBoost model + route encoding (leaky) | 0.1380 | 0.0752 | 0.0736 | 0.1209 | 0.0984 | 0.194 | 0.221 |
+| XGBoost model + route encoding (honest) | 0.1048 | 0.0547 | 0.0611 | 0.0742 | 0.0684 | 0.161 | 0.187 |
 
 Leaky = the mean label of every pool part on the same route, the part itself and the evaluation block included. Honest = smoothed mean from the fold's training parts only, computed out-of-fold in the training rows (smoothing 20). Share of XGBoost gain taken by the leaky feature per fold: ['3%', '3%', '3%', '4%'].
 
-Keep rule for the honest encoding against S (200 paired bootstrap resamples): +0.0077 (+0.0045 to +0.0109), not worse in 3 of 4 blocks, so it passes.
+Keep rule for the honest encoding against the XGBoost model (200 paired bootstrap resamples): +0.0077 (+0.0045 to +0.0109), not worse in 3 of 4 blocks, so it passes.
 
 Signs of a leak (docs/data/leakage_risks.md): one feature dominates the importance, the score jumps far beyond everything else tried, and the jump vanishes when the feature is rebuilt with only data that exists at scoring time.

@@ -1,21 +1,24 @@
-"""Week 8.1b: does a Bayesian search find better settings than those of the working model S?
+"""Week 8.1b: does a Bayesian search find better settings than those of the XGBoost model?
 
 ``BayesSearchCV`` (scikit-optimize) over a pipeline of ``RandomUnderSampler`` (imbalanced-learn) and
-XGBoost, on the columns of S. The folds are the four rolling time-ordered ones: the sampler touches
-the training rows only and every evaluation block stays unsampled. The search tries 40 settings with
-one seed each (12 random, then proposed by a Gaussian process) and maximizes the mean PR-AUC of the
-blocks. Searched together: the class mix (failures per pass, 0.03 to 1), the failure weight, number
-of trees, learning rate, depth, minimum child weight, row and column share, L2 penalty.
+XGBoost, on the columns of the XGBoost model. The folds are the four rolling time-ordered ones: the
+sampler touches the training rows only and every evaluation block stays unsampled. The search tries
+40 settings with one seed each (12 random, then proposed by a Gaussian process) and maximizes the
+mean PR-AUC of the blocks. Searched together: the class mix (failures per pass, 0.03 to 1), the
+failure weight, number of trees, learning rate, depth, minimum child weight, row and column share,
+L2 penalty.
 
-S here is the one of week 7; the result became the new S (``src.model.working_model``).
+The XGBoost model here is the one of week 7; the result became the new XGBoost model
+(``src.model.working_model``).
 
 Rule, written before the run: the best setting is refitted with three seeds, averaged and
-odds-corrected like S. It replaces the setting of S only if the paired-bootstrap interval of the
-pooled PR-AUC difference is above 0, PR-AUC is not worse in at least 3 of 4 blocks and recall at 3%
-alerts does not fall.
+odds-corrected like the XGBoost model. It replaces the setting of the XGBoost model only if the
+paired-bootstrap interval of the pooled PR-AUC difference is above 0, PR-AUC is not worse in at
+least 3 of 4 blocks and recall at 3% alerts does not fall.
 
 The same blocks choose and judge the setting, which flatters it. So a second, stricter check: take
-the setting that is best on blocks 1 and 2 only and compare it with S on blocks 3 and 4.
+the setting that is best on blocks 1 and 2 only and compare it with the XGBoost model on blocks 3
+and 4.
 
 Added after the result: the same difference with whole time periods resampled (roadmap, section 3,
 rule 6), because failures come in bursts.
@@ -71,8 +74,8 @@ SPACE = {
     "model__colsample_bytree": Real(0.3, 1.0),
     "model__reg_lambda": Real(0.1, 100.0, prior="log-uniform"),
 }
-# S in the same harness; 10% of the passes is 0.064 to 0.076 failures per pass
-S_SETTING = {
+# The XGBoost model in the same harness; 10% of the passes is 0.064 to 0.076 failures per pass
+OLD_SETTING = {
     "sample__sampling_strategy": 0.07,
     "model__weight_power": 1.0,
     **{f"model__{k}": v for k, v in WEEK7_PARAMS.items() if k != "n_jobs"},
@@ -166,9 +169,11 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame]:
     x = np.load(MATRIX, mmap_mode="r")
     print(f"data {x.shape} ({time.time() - t0:.0f}s)", flush=True)
     base = cross_val_score(
-        pipeline(types, 0, S_SETTING), x, y, cv=cv, scoring="average_precision", n_jobs=WORKERS
+        pipeline(types, 0, OLD_SETTING), x, y, cv=cv, scoring="average_precision", n_jobs=WORKERS
     )
-    print(f"S in this harness {base.round(4)} ({time.time() - t0:.0f}s)", flush=True)
+    print(
+        f"the XGBoost model in this harness {base.round(4)} ({time.time() - t0:.0f}s)", flush=True
+    )
     search = bayes_search(pipeline(types, 0), SPACE, cv, N_ITER, N_INITIAL, n_jobs=WORKERS)
     search.fit(
         x,
@@ -185,7 +190,11 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame]:
         trials[f"block {k + 1}"] = res[f"split{k}_test_score"]
     trials["seconds"] = res["mean_fit_time"]
     trials.insert(0, "trial", [str(i + 1) for i in range(len(trials))])
-    row = {"trial": "S", **S_SETTING, **{f"block {k + 1}": v for k, v in enumerate(base)}}
+    row = {
+        "trial": "XGBoost model",
+        **OLD_SETTING,
+        **{f"block {k + 1}": v for k, v in enumerate(base)},
+    }
     trials = pd.concat([trials, pd.DataFrame([row])], ignore_index=True)
     rows = np.concatenate([e for _, e in cv])
     scores = pd.DataFrame(
@@ -203,41 +212,46 @@ def compute() -> tuple[pd.DataFrame, pd.DataFrame]:
 def main() -> None:
     if "report" in sys.argv[1:]:
         trials, df = pd.read_parquet(TRIALS), pd.read_parquet(SCORES)
+        trials = trials.replace({"trial": {"S": "XGBoost model"}})  # its name before week 7.6
     else:
         trials, df = compute()
         trials.to_parquet(TRIALS, index=False)
         df.to_parquet(SCORES, index=False)
     saved = pd.read_parquet(PARQUET / WEEK7_SCORES).set_index("Id").p
-    df["S"] = saved.loc[df.Id].to_numpy()
+    df["XGBoost model"] = saved.loc[df.Id].to_numpy()
     y = df.Response.to_numpy()
     blocks = [g for _, g in df.groupby("fold")]
     labels = [g.Response.to_numpy() for g in blocks]
     with ProcessPoolExecutor(8) as pool:
-        boot = boot_ap(pool, y, {n: df[n].to_numpy() for n in ("S", "tuned")})
-    low, high = np.quantile(boot["tuned"] - boot["S"], [0.025, 0.975])
-    diff = average_precision_score(y, df.tuned) - average_precision_score(y, df.S)
+        boot = boot_ap(pool, y, {n: df[n].to_numpy() for n in ("XGBoost model", "tuned")})
+    low, high = np.quantile(boot["tuned"] - boot["XGBoost model"], [0.025, 0.975])
+    diff = average_precision_score(y, df.tuned) - average_precision_score(y, df["XGBoost model"])
     not_worse = sum(
-        average_precision_score(g.Response, g.tuned) >= average_precision_score(g.Response, g.S)
+        average_precision_score(g.Response, g.tuned)
+        >= average_precision_score(g.Response, g["XGBoost model"])
         for g in blocks
     )
-    rows = {n: summary(y, labels, df[n].to_numpy()) for n in ("S", "tuned")}
+    rows = {n: summary(y, labels, df[n].to_numpy()) for n in ("XGBoost model", "tuned")}
     start = load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy()
     periods = []
     for name, first, n_blocks in (("all blocks", 1, 20), ("blocks 3 and 4", 3, 10)):
         m = (df.fold >= first).to_numpy()
-        a, b = df.tuned.to_numpy()[m], df.S.to_numpy()[m]
+        a, b = df.tuned.to_numpy()[m], df["XGBoost model"].to_numpy()[m]
         lo, hi = time_block_interval(y[m], a, b, start[m], n_blocks)
         gain = average_precision_score(y[m], a) - average_precision_score(y[m], b)
         periods.append(f"{name} {gain:+.4f} ({lo:+.4f} to {hi:+.4f}, {n_blocks} periods)")
-    recall_ok = float(rows["tuned"]["recall@3%"]) >= float(rows["S"]["recall@3%"])
+    recall_ok = float(rows["tuned"]["recall@3%"]) >= float(rows["XGBoost model"]["recall@3%"])
     better = low > 0 and not_worse >= 3 and recall_ok
 
     names = [f"block {k}" for k in range(1, 5)]
     trials["mean"] = trials[names].mean(axis=1)
-    tried, s_row = trials[trials.trial != "S"], trials[trials.trial == "S"].iloc[0]
+    tried, s_row = (
+        trials[trials.trial != "XGBoost model"],
+        trials[trials.trial == "XGBoost model"].iloc[0],
+    )
     early = tried.loc[tried[names[:2]].mean(axis=1).idxmax()]
     best = tried.loc[tried["mean"].idxmax()]
-    show = pd.concat([tried.nlargest(8, "mean"), trials[trials.trial == "S"]])
+    show = pd.concat([tried.nlargest(8, "mean"), trials[trials.trial == "XGBoost model"]])
     table = pd.DataFrame({"trial": show.trial})
     for c in SPACE:
         values = show[c].astype(float)
@@ -259,17 +273,17 @@ def main() -> None:
         md_table(table),
         "",
         f"{len(tried)} settings tried. Best mean of the first {N_INITIAL} (random) "
-        f"{random_best:.4f}, of all {best['mean']:.4f}, S {s_row['mean']:.4f}. "
+        f"{random_best:.4f}, of all {best['mean']:.4f}, the XGBoost model {s_row['mean']:.4f}. "
         "`sampling_strategy` is failures per pass after under-sampling.",
         "",
-        "## Best setting against S (three seeds)",
+        "## Best setting against the XGBoost model (three seeds)",
         "",
         md_table(pd.DataFrame([{"model": n, **r} for n, r in rows.items()])),
         "",
         f"Difference {diff:+.4f} pooled PR-AUC (95% interval {low:+.4f} to {high:+.4f}), not "
         f"worse in {not_worse} of 4 blocks, recall at 3% alerts "
         f"{'does not fall' if recall_ok else 'falls'}. By the rule: "
-        f"**{'replaces the setting of S' if better else 'S keeps its setting'}**.",
+        f"**{'replaces' if better else 'does not replace'} the setting of the XGBoost model**.",
         "",
         f"With whole time periods resampled instead of single parts: {'; '.join(periods)}. This is "
         "the wider and more honest interval, because failures come in bursts.",
@@ -283,7 +297,10 @@ def main() -> None:
                     **{n: f"{r[n]:.4f}" for n in names},
                     "mean of blocks 3 and 4": f"{r[names[2:]].mean():.4f}",
                 }
-                for label, r in (("S", s_row), (f"trial {early.trial}, best on 1 and 2", early))
+                for label, r in (
+                    ("XGBoost model", s_row),
+                    (f"trial {early.trial}, best on 1 and 2", early),
+                )
             )
         ),
     ]

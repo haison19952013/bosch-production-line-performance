@@ -2,7 +2,7 @@
 
 Use this to check week 8 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8 in [plan.md](../plan.md). Subtasks 8.1 and 8.2 are done. The final test (8.3) waits for the NVIDIA comparison (7.4), and the model card and case study (8.4) wait for the final test. So week 8 is **not closed yet**, and this sheet gets an update when it is.
 
-The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1 changed the model, so 8.2 was run again. All numbers here are from the second run unless marked "old S".
+The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1 changed the model, so 8.2 was run again. All numbers here are from the second run unless marked "old XGBoost model".
 
 ## 1. The "done when" check
 
@@ -17,7 +17,7 @@ The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1
 |---|---|---|
 | 8.1 Sampling methods | [src/research/smote.py](../../src/research/smote.py), [sampling_methods.md](../results/sampling_methods.md) | 18 methods, evaluation blocks never resampled |
 | 8.1 Settings search | [src/research/tuning.py](../../src/research/tuning.py), [bayes_search.md](../results/bayes_search.md) | `BayesSearchCV`, 40 settings tried, rule written before the run |
-| 8.1 New working model S | [src/model/working_model.py](../../src/model/working_model.py) | Settings in [config.json](../../config.json) |
+| 8.1 New XGBoost model | [src/model/working_model.py](../../src/model/working_model.py) | Settings in [config.json](../../config.json) |
 | 8.1 Alert rule, checked again | [operating_point.md](../results/operating_point.md) | Same criterion as 7.2, other winner |
 | 8.1 Importance, run again | [importance_stability.md](../results/importance_stability.md), [station_note.md](../station_note.md) | |
 | 8.2 Error analysis | [error_analysis.md](../results/error_analysis.md), [s24_burst.md](../results/s24_burst.md) | By slice, block and line; worst misses and false alarms |
@@ -32,11 +32,11 @@ The error analysis (8.2) was done first, then the sampling and tuning (8.1). 8.1
 
 ## 3. Key numbers
 
-**S now** has the same 767 columns as in week 7. It trains on every failure plus about 33 random passes per failure, without a failure weight: 277 trees, learning rate 0.01, depth 4, three seeds averaged.
+**The XGBoost model now** has the same 767 columns as in week 7. It trains on every failure plus about 33 random passes per failure, without a failure weight: 277 trees, learning rate 0.01, depth 4, three seeds averaged.
 
 On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each model with its own alert rule:
 
-| | Old S (week 7) | New S |
+| | Old XGBoost model (week 7) | New XGBoost model |
 |---|---|---|
 | PR-AUC | 0.0880 | **0.1116** |
 | PR-AUC per block | 0.1146, 0.0917, 0.0918, 0.0789 | 0.1457, 0.1237, 0.0964, 0.0827 |
@@ -46,7 +46,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 | Failures caught | 706 | 722 |
 | Cost against flagging nothing | 81.1% | 80.8% |
 
-**Is the gain real?** PR-AUC difference between the search result and the old S (before two settings were rounded):
+**Is the gain real?** PR-AUC difference between the search result and the old XGBoost model (before two settings were rounded):
 
 | Check | Difference | 95% interval |
 |---|---|---|
@@ -54,11 +54,11 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 | Resampling whole time periods | +0.0231 | +0.0085 to +0.0372 |
 | Whole time periods, blocks 3 and 4 only | +0.0075 | -0.0035 to +0.0133, **not proven** |
 
-**Sampling methods** (columns and trees of the old S, only the sampling changes):
+**Sampling methods** (columns and trees of the old XGBoost model, only the sampling changes):
 
 | Method | PR-AUC | Cost |
 |---|---|---|
-| Old S: 10% of the passes, full weight | 0.0880 | 81.1% |
+| Old XGBoost model: 10% of the passes, full weight | 0.0880 | 81.1% |
 | All passes, full weight | 0.0874 | 81.4% |
 | All passes, no weight | 0.1097 | 88.5% |
 | 30% of the passes, no weight (picked by the rule, not adopted) | 0.1086 | 89.9% |
@@ -68,7 +68,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 
 **Alert rule:** shift the scores of a batch so that their mean equals the failure rate of the last 100,000 parts with a known label, then flag at 1.96%. Worst block 85.9% against 86.5% without the shift. Of the flagged parts, 23.0% fail.
 
-**Where S works and where it does not:**
+**Where the XGBoost model works and where it does not:**
 
 | Group of parts | Failures | Caught | False alarms |
 |---|---|---|---|
@@ -76,7 +76,7 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 | Elsewhere, measured at S24 | 1,062 | 126 (12%) | 547 |
 | All other parts | 1,836 | 3 (0.2%) | 68 |
 
-**Retraining S more often:**
+**Retraining the XGBoost model more often:**
 
 | Training | PR-AUC | Failures caught | False alarms | Cost |
 |---|---|---|---|---|
@@ -91,22 +91,22 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 
 | File | Private | Public | Expected from random folds |
 |---|---|---|---|
-| New S, MCC-best threshold (9.88%) | **0.248** | **0.236** | 0.259 |
-| New S, cost rule | 0.212 | 0.204 | 0.216 |
-| Week 7 S, cost rule | 0.222 | 0.213 | 0.234 |
-| N (record copies, benchmark only) | 0.237 | 0.244 | about 0.26 |
+| New XGBoost model, MCC-best threshold (9.88%) | **0.248** | **0.236** | 0.259 |
+| New XGBoost model, cost rule | 0.212 | 0.204 | 0.216 |
+| Week 7 XGBoost model, cost rule | 0.222 | 0.213 | 0.234 |
+| Neighbour model (record copies, benchmark only) | 0.237 | 0.244 | about 0.26 |
 
 ## 4. Be able to explain, without notes
 
 1. **What does under-sampling change, and what must you fix afterwards?** It makes training faster and shifts the predicted probabilities up. The odds correction brings them back, so that 1.96% still means what it should. The evaluation blocks are never resampled.
 2. **Why did SMOTE lose here?** It invents failures between known failures. With 767 columns, most cells empty, and failures that mostly look like ordinary parts, the invented rows are probably not realistic (likely, not tested). It also needs filled cells, but filling alone cost little (0.086 against 0.088).
 3. **Did the failure weight help?** Not for ranking. With the full weight, using 3% to 100% of the passes gives 0.087 to 0.093. Without a weight it gives 0.100 to 0.110.
-4. **Why was the method picked by the rule not used?** It ranks well but costs 89.9%. In block 2 it raised about 23,500 alerts where the old S raised 1,079. The rule had no condition on cost. That was a gap in the rule.
+4. **Why was the method picked by the rule not used?** It ranks well but costs 89.9%. In block 2 it raised about 23,500 alerts where the old XGBoost model raised 1,079. The rule had no condition on cost. That was a gap in the rule.
 5. **How does Bayesian search differ from random search?** It starts with random settings (12 here), then uses the results so far to choose the next ones. The best random setting reached 0.1064, the best of all 40 reached 0.1118.
 6. **How did we limit overfitting to the validation folds?** A rule written before the run, a limited number of trials, time-ordered folds, a check that picks on blocks 1 and 2 and judges on 3 and 4 (the same trial wins), and no second search. The locked test is still to come.
 7. **Why are there two intervals, and which one do you trust?** Failures come in bursts, so parts close in time are not independent. Resampling single parts ignores this and gives an interval that is too narrow. Resampling whole periods is wider and more honest.
-8. **Why is PR-AUC 27% higher and the cost almost the same?** The cost depends only on which parts cross one threshold. Most of the caught failures are on the special route, and the old S already caught nearly all of those (585 of 602, now 593).
-9. **Why does S miss about 4 of 5 failures?** Half of all failures (52%) are off the special route and not measured at S24. There S catches 3 of 1,836. In blocks 2 to 4, even labels from the same block help little, so these columns hold little more signal for this model.
+8. **Why is PR-AUC 27% higher and the cost almost the same?** The cost depends only on which parts cross one threshold. Most of the caught failures are on the special route, and the old XGBoost model already caught nearly all of those (585 of 602, now 593).
+9. **Why does the XGBoost model miss about 4 of 5 failures?** Half of all failures (52%) are off the special route and not measured at S24. There the XGBoost model catches 3 of 1,836. In blocks 2 to 4, even labels from the same block help little, so these columns hold little more signal for this model.
 10. **Why does frequent retraining help?** Nearly all of the gain comes from one burst at S24 in block 1. A frozen model had not seen that pattern. In blocks 2 to 4 the gain is 9 more failures and 77 more false alarms.
 11. **What do delayed labels do to it?** In block 1 the cost is 62.2% with the assumed delay of 4.49, 70.3% at 10, 75.6% at 40, and 77.1% with no retraining inside the block. Slow labels remove most of the benefit.
 12. **Why did the Kaggle score go up for one file and down for the other?** MCC does not know our costs. The cost rule flags nearly twice as many parts (6,505 against 3,396) because a miss costs 50 times a false alarm. Kaggle also mixes its parts in time with ours, so its score says little about later production.
@@ -124,15 +124,15 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%), each mo
 ## 6. Things that went wrong or surprised us
 
 - The rule for sampling methods forgot cost, and picked a method that would have flooded the inspectors.
-- The gain of the new S was first described as also holding on recent data. The interval over whole periods shows that this is not proven.
+- The gain of the new XGBoost model was first described as also holding on recent data. The interval over whole periods shows that this is not proven.
 - The first retraining run scored parts when they start. The prediction moment of this project is the final check. Both runs are reported.
-- "The new S uses S38 less" was a guess and it was wrong. Refitting without its 4 columns costs 0.0189 PR-AUC (old S: 0.0134).
-- A new weakness appeared: 184 false alarms on special-route parts at S38, where the old S had 2. The cause is not known.
+- "The new XGBoost model uses S38 less" was a guess and it was wrong. Refitting without its 4 columns costs 0.0189 PR-AUC (old XGBoost model: 0.0134).
+- A new weakness appeared: 184 false alarms on special-route parts at S38, where the old XGBoost model had 2. The cause is not known.
 - Training used nearly the whole CPU. It is now limited to half of the CPU and memory.
 
 ## 7. Open items and caveats
 
-- **Decision 1 (yours):** run the final test for both S trained once and S retrained often? Recommended: yes, because they answer different questions.
+- **Decision 1 (yours):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often? Recommended: yes, because they answer different questions.
 - **Decision 2 (yours):** also report the final score without the S38 columns? Recommended: yes, because nearly all records there are repeat records.
 - **7.4 (NVIDIA)** needs a better network and your approval of its decision rule. It holds up 8.3 and 8.4. Week 8b (the product core) can start now.
 - **Edge of the search space:** four of the chosen settings lie at the edge of the ranges we searched, so better ones may exist outside. We did not search again, because more tries on the same blocks make lucky wins more likely.

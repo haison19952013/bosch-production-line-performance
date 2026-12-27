@@ -5,19 +5,21 @@ MCC. This script fits on the train and valid parts only, so our own test split s
 one-shot test in week 8 (the model is provisional: regenerate it then with the final settings), and
 writes:
 
-  submission_S_rule.csv                  model S, flag a part when the odds-corrected probability is
-                                         at least 10/510 (the cost rule, no tuning)
-  submission_S_mcc.csv                   model S, the threshold that maximises MCC on the pooled
-                                         rolling-fold predictions
-  submission_N_dataset_conditional.csv   model N (S + Id-neighbour features), cost rule. Uses the
-                                         `Id` adjacency of record copies (leakage risk 11): a
-                                         benchmark for the Kaggle split, not a production model.
+  submission_S_rule.csv                  XGBoost model, flag a part when the odds-corrected
+                                         probability is at least 10/510 (the cost rule, no tuning)
+  submission_S_mcc.csv                   XGBoost model, the threshold that maximises MCC on the
+                                         pooled rolling-fold predictions
+  submission_N_dataset_conditional.csv   neighbour model (XGBoost model + Id-neighbour features),
+                                         cost rule. Uses the `Id` adjacency of record copies
+                                         (leakage risk 11): a benchmark for the Kaggle split, not a
+                                         production model.
 
-S = route flag, 51 route counts, the categorical columns (levels fitted on the fit parts). Features
-for the Kaggle parts come from the same code as training. XGBoost on every failure plus 10% of the
-passes, three seeds averaged, odds-corrected. Each file is checked against `sample_submission.csv`.
-Kaggle's split is interleaved in time with the training parts, so its score is closest to a random
-split of our labelled data (docs/results/split_comparison.md), not to the rolling folds.
+The XGBoost model = route flag, 51 route counts, the categorical columns (levels fitted on the fit
+parts). Features for the Kaggle parts come from the same code as training. XGBoost on every failure
+plus 10% of the passes, three seeds averaged, odds-corrected. Each file is checked against
+`sample_submission.csv`. Kaggle's split is interleaved in time with the training parts, so its score
+is closest to a random split of our labelled data (docs/results/split_comparison.md), not to the
+rolling folds.
 
 Writes data/submissions/*.csv (git-ignored) and docs/results/kaggle_submission.md.
 
@@ -88,7 +90,7 @@ def main() -> None:
     folds = rolling_folds(tl)
     candidates = list(fit_category_codes(category_value_counts(ids[folds[0].train]), MIN_COUNT))
 
-    # --- thresholds from the rolling folds (S) : pooled odds-corrected probabilities
+    # --- thresholds from the rolling folds (the model) : pooled odds-corrected probabilities
     t0 = time.time()
     ys, ps = [], []
     for f in folds:
@@ -129,9 +131,9 @@ def main() -> None:
     print(f"final fits done ({time.time() - t0:.0f}s)", flush=True)
 
     files = {
-        "submission_S_rule.csv": (p_s >= thr_rule, "S, cost rule"),
-        "submission_S_mcc.csv": (p_s >= thr_mcc, "S, MCC-best rolling threshold"),
-        "submission_N_dataset_conditional.csv": (p_n >= thr_rule, "N (Id-neighbour), cost rule"),
+        "submission_S_rule.csv": (p_s >= thr_rule, "XGBoost model, cost rule"),
+        "submission_S_mcc.csv": (p_s >= thr_mcc, "XGBoost model, MCC-best rolling threshold"),
+        "submission_N_dataset_conditional.csv": (p_n >= thr_rule, "neighbour model, cost rule"),
     }
     rows = []
     for name, (flag, desc) in files.items():
@@ -148,7 +150,8 @@ def main() -> None:
             }
         )
 
-    # what the same rules scored on the rolling folds (S only; N has no honest rolling number)
+    # what the same rules scored on the rolling folds (the model only; the neighbour model has no
+    # honest rolling number)
     cost_none = y_roll.sum() * COST_FN
     c_rule = cost_at(y_roll, p_roll, thr_rule, COST_FP, COST_FN) / cost_none
     c_mcc = cost_at(y_roll, p_roll, thr_mcc, COST_FP, COST_FN) / cost_none
@@ -180,18 +183,22 @@ def main() -> None:
         "",
         md_table(pd.DataFrame(rows)),
         "",
-        "**S** is the part-only model (route flag, 51 route counts, categorical columns). "
-        "**N** also uses the `Id` adjacency of record copies (leakage risk 11); it is a "
+        "**The XGBoost model** is the part-only model (route flag, 51 route counts, categorical "
+        "columns). "
+        "**The neighbour model** also uses the `Id` adjacency of record copies (leakage risk 11); "
+        "it is a "
         "dataset-conditional benchmark for Kaggle's interleaved split and must not be read as "
         "a production model.",
         "",
-        "## Thresholds, from the rolling time-ordered folds (model S, pooled)",
+        "## Thresholds, from the rolling time-ordered folds (XGBoost model, pooled)",
         "",
         md_table(roll),
         "",
         "What to expect: Kaggle's split is interleaved in time with the training parts, so "
-        "compare with the random-split rows of `split_comparison.md` (S: MCC about 0.14 at the "
-        "cost rule; N: about 0.26), not with the rolling folds. The returned Kaggle score is an "
+        "compare with the random-split rows of `split_comparison.md` (the XGBoost model: MCC about "
+        "0.14 at the "
+        "cost rule; the neighbour model: about 0.26), not with the rolling folds. The returned "
+        "Kaggle score is an "
         "external check and must never drive a model choice.",
     ]
     (RESULTS / "kaggle_submission.md").write_text("\n".join(text), encoding="utf-8")

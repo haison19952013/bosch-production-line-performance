@@ -1,4 +1,4 @@
-"""How far a measurement is from its recent normal value (tested in week 7.7, not in S).
+"""How far a measurement is from its recent normal value (tested in week 7.7, not in the model).
 
 Uses measurements of earlier parts only, never their results, so there is no waiting for labels.
 """

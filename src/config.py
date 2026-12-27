@@ -1,10 +1,12 @@
-"""Settings of the working model S, read from ``config.json`` in the project root.
+"""Settings of the XGBoost model, read from ``config.json`` in the project root.
 
-This is the only place that reads the file. A change there changes S in training, scoring and every
-experiment. JSON has no comments, so the meaning of the settings is here:
+This is the only place that reads the file. A change there changes the XGBoost model in training,
+scoring and every experiment. JSON has no comments, so the meaning of the settings is here:
 
-name                        folder name of the saved models, ``models/<name>/``
-legitimacy_class            ``part_only``: S uses only the part's own row, never ``Id`` or copies
+name                        folder name of the saved models, ``models/<name>/``; before week 7.6
+                            it was ``model_s``, and old notes call the model "S"
+legitimacy_class            ``part_only``: the XGBoost model uses only the part's own row, never
+                            ``Id`` or copies
 training.window             ``train+valid``, or ``fold 1`` to ``fold 4`` (training parts of a fold)
 training.pool_pct           percent of the passes (hash of ``Id``) that the sampler draws from
 training.failures_per_pass  class mix after under-sampling

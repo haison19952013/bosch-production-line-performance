@@ -1,4 +1,4 @@
-"""Synthetic failures for class imbalance, tested in week 8.1 and not used by S.
+"""Synthetic failures for class imbalance, tested in week 8.1 and not used by the XGBoost model.
 
 Use on training rows only, after the time split. Resampling changes the class mix, so scores need
 ``src.model.calibration.odds_correction``: keeping a share ``s`` of the passes and multiplying the

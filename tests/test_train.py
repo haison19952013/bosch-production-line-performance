@@ -1,8 +1,10 @@
+import subprocess
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from src import train
+from src import manifest, train
 from src.splits import TestSplitUsedError
 
 
@@ -35,3 +37,18 @@ def test_uncommitted_changes_stop_the_run(monkeypatch):
     with pytest.raises(SystemExit, match="uncommitted"):
         train.code_version(allow_dirty=False)
     assert train.code_version(allow_dirty=True) == {"commit": "abc", "dirty": True}
+
+
+def test_only_the_exercises_folder_may_have_uncommitted_files(tmp_path, monkeypatch):
+    def git(*args):
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", *who, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init")
+    git("commit", "--allow-empty", "-m", "first")
+    monkeypatch.setattr(manifest, "ROOT", tmp_path)
+    (tmp_path / "exercises").mkdir()
+    (tmp_path / "exercises" / "ex01.py").write_text("x = 1")
+    assert not manifest.code_state()["dirty"]
+    (tmp_path / "other.py").write_text("x = 1")
+    assert manifest.code_state()["dirty"]

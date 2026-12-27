@@ -1,4 +1,4 @@
-# Plan 7.4: NVIDIA Kumo Tabular against the working model S
+# Plan 7.4: NVIDIA Kumo Tabular against the XGBoost model
 
 **Status (2026-12-26): done, NO-GO.** Results: [main comparison](results/foundation_model.md), [more columns, time and memory](results/foundation_model_columns.md), [stations](results/foundation_model_stations.md). Section 7 has the measured answers; the other sections are the plan as written before the run.
 
@@ -6,8 +6,8 @@
 
 **Changes made before any score of the model was seen (2026-12-26):**
 - **Scaling of numbers.** NVIDIA's preparation has three ways to scale numbers and rotates them over the members of one ensemble. With one draw at a time every draw would get the first way. The scoring script rotates them over the draws, which is what an ensemble of eight would do.
-- **Passes come from the fold's 30% pool**, the same one S draws from, not from all training passes. The pass shares in section 4 are calculated accordingly.
-- **Settings of S** are those of 24 Dec 2026, also for ranking the columns and for XGB-100.
+- **Passes come from the fold's 30% pool**, the same one the XGBoost model draws from, not from all training passes. The pass shares in section 4 are calculated accordingly.
+- **Settings of the XGBoost model** are those of 24 Dec 2026, also for ranking the columns and for XGBoost with 100 columns.
 - **Files.** The helper functions are in `src/research/context.py`, not in `src/context.py`. Steps P and scoring are `scripts/experiments/kumo_prepare.py` and `kumo_score.py`.
 
 Written 2026-12-22. Plan only: nothing was installed or downloaded except web pages and one paper PDF. "Estimate" marks my own arithmetic, not a measurement or a published figure.
@@ -17,7 +17,7 @@ Written 2026-12-22. Plan only: nothing was installed or downloaded except web pa
 **Two extras, fixed on 2026-12-26 before any score of an evaluation part was seen. They never change the go or no-go:**
 
 1. **More columns.** The small model with up to 500 columns per fold (same ranking, only columns with a positive gain; 500 is the most that NVIDIA's preparation gives to one estimator), 60,000 parts per context, 8 draws. If that does not fit in 12 GB, 45,000 or else 30,000 parts; memory alone decides. The small model with the main run's 100 columns is run as well, so that columns and model size are not mixed up. Question: do more columns help this model?
-2. **Which stations does it use?** The large model with 100 columns and draw 0. All columns of a station are shuffled together between the evaluation parts of a block, as in week 7.3, and the fall in PR-AUC is measured. To save time: every failure and 14,000 random passes per block, with the passes weighted up to their real number, and one shuffle per station. XGB-100 is measured on the same parts with the same shuffles. Question: do two very different models rely on the same stations? It describes the models, not causes.
+2. **Which stations does it use?** The large model with 100 columns and draw 0. All columns of a station are shuffled together between the evaluation parts of a block, as in week 7.3, and the fall in PR-AUC is measured. To save time: every failure and 14,000 random passes per block, with the passes weighted up to their real number, and one shuffle per station. XGBoost with 100 columns is measured on the same parts with the same shuffles. Question: do two very different models rely on the same stations? It describes the models, not causes.
 
 ## 1. Recommendation and biggest risk
 
@@ -25,7 +25,7 @@ Written 2026-12-22. Plan only: nothing was installed or downloaded except web pa
 
 **Biggest risk to running it:** Windows is not officially supported or tested. The project's CI workflow uses `ubuntu-latest` only [S1]. The one piece of positive evidence is a third-party repo that ran the small model on Windows 10 with Python 3.12, SDM 0.2.1 and torch 2.14.1+cu126 [S2]. Stage A tests exactly this.
 
-**Biggest risk to a win:** our problem sits where the authors say the model is weaker. Pretraining tables are i.i.d. and do not cover temporal dependence. On temporal splits the large model is third, close to the leader; above 100,000 training rows it is ninth, behind tuned tree ensembles among others [S3, section 9]. It also sees 100 columns, against 767 for S. A no-go is a likely and useful result.
+**Biggest risk to a win:** our problem sits where the authors say the model is weaker. Pretraining tables are i.i.d. and do not cover temporal dependence. On temporal splits the large model is third, close to the leader; above 100,000 training rows it is ninth, behind tuned tree ensembles among others [S3, section 9]. It also sees 100 columns, against 767 for the XGBoost model. A no-go is a likely and useful result.
 
 ## 2. What the sources say
 
@@ -103,7 +103,7 @@ Use the project's own correction. With all training failures and a share `s` of 
 
 ## 3. A point about column selection found on the way
 
-The 702 raw columns of S were kept by a fill-rate rule fitted on the *train split*, which is the first 75% of train plus valid. That window contains all of evaluation blocks 1 and 2 and 33% of block 3 (computed from `split.parquet`). The rule uses no labels, so I expect the effect to be small, but it is not strictly "inside each fold". Plan 7.4 therefore starts from all 968 numeric columns and applies the same rule inside each fold. S itself stays as it is; add one sentence about this to the report.
+The 702 raw columns of the XGBoost model were kept by a fill-rate rule fitted on the *train split*, which is the first 75% of train plus valid. That window contains all of evaluation blocks 1 and 2 and 33% of block 3 (computed from `split.parquet`). The rule uses no labels, so I expect the effect to be small, but it is not strictly "inside each fold". Plan 7.4 therefore starts from all 968 numeric columns and applies the same rule inside each fold. The XGBoost model itself stays as it is; add one sentence about this to the report.
 
 ## 4. Design, fixed before the run
 
@@ -123,7 +123,7 @@ Do not use the permutation or SHAP rankings from 7.3: they were computed on the 
 | 3 | 652,420 | 4,903 | 55,097 | 8.5% | 8.2% | 141,965 / 444 |
 | 4 | 794,120 | 5,392 | 54,608 | 6.9% | 9.0% | 141,980 / 502 |
 
-**Model.** Large, classification, `attention_backend="torch"`, float16 autocast, one estimator per draw, raw probabilities averaged over the eight draws, then corrected once (as S does over seeds). Weights revision v1.0.1.
+**Model.** Large, classification, `attention_backend="torch"`, float16 autocast, one estimator per draw, raw probabilities averaged over the eight draws, then corrected once (as the XGBoost model does over seeds). Weights revision v1.0.1.
 
 **One configuration only.** Size, failure share and number of draws are not tuned on the evaluation blocks. The time-based fallback in stage B is the only allowed change, and it never looks at a score.
 
@@ -131,24 +131,24 @@ Do not use the permutation or SHAP rankings from 7.3: they were computed on the 
 
 | Name | Columns | Purpose |
 |---|---|---|
-| S | 767 | The model to beat; saved scores, not refitted |
-| XGB-100 | the fold's 100 | S to XGB-100 is the column effect |
-| Kumo-100 | the same 100 | XGB-100 to Kumo-100 is the model effect |
-| XGB-100 on draw 0 | the same 100 | Diagnostic: same rows as one Kumo context |
+| XGBoost model | 767 | The model to beat; saved scores, not refitted |
+| XGBoost with 100 columns | the fold's 100 | the XGBoost model to XGBoost with 100 columns is the column effect |
+| Kumo with 100 columns | the same 100 | XGBoost with 100 columns to Kumo with 100 columns is the model effect |
+| XGBoost with 100 columns on draw 0 | the same 100 | Diagnostic: same rows as one Kumo context |
 
-Kumo sees more distinct passes than S over its eight draws. In 7.1, giving XGBoost all passes with the full failure weight did not help (0.0776 against 0.0789). Without a weight it did (8.1: 0.1097 with all passes, 0.1039 with 10%), so keep this in mind when reading a gain.
+Kumo sees more distinct passes than the XGBoost model over its eight draws. In 7.1, giving XGBoost all passes with the full failure weight did not help (0.0776 against 0.0789). Without a weight it did (8.1: 0.1097 with all passes, 0.1039 with 10%), so keep this in mind when reading a gain.
 
-**Measures.** `fold_report.summary` gives PR-AUC per block and pooled, recall at 1% and 3% alerts, cost with the alert rule of S (`follow_recent_rate`, then 10/510) and mean prediction. Add per block: failure rate against mean prediction, failure rate of flagged parts against their mean prediction, and `reliability_table`. Paired bootstrap with `boot_ap` (200 shared resamples of parts), as in earlier decisions. Also report the 20-time-block interval that roadmap rule 6 asks for; no code for it exists yet.
+**Measures.** `fold_report.summary` gives PR-AUC per block and pooled, recall at 1% and 3% alerts, cost with the alert rule of the XGBoost model (`follow_recent_rate`, then 10/510) and mean prediction. Add per block: failure rate against mean prediction, failure rate of flagged parts against their mean prediction, and `reliability_table`. Paired bootstrap with `boot_ap` (200 shared resamples of parts), as in earlier decisions. Also report the 20-time-block interval that roadmap rule 6 asks for; no code for it exists yet.
 
 **Decision rule (goes into the script docstring before the first scoring run):**
 
-> GO if, for Kumo-100 minus S: (1) the 95% paired-bootstrap interval of pooled PR-AUC is above 0, (2) PR-AUC is not worse in at least 3 of 4 blocks, and (3) pooled recall at 3% alerts does not fall. Otherwise NO-GO. The part bootstrap decides, as in 7.1; if the time-block interval disagrees, the report says the result is not robust.
+> GO if, for Kumo with 100 columns minus the XGBoost model: (1) the 95% paired-bootstrap interval of pooled PR-AUC is above 0, (2) PR-AUC is not worse in at least 3 of 4 blocks, and (3) pooled recall at 3% alerts does not fall. Otherwise NO-GO. The part bootstrap decides, as in 7.1; if the time-block interval disagrees, the report says the result is not robust.
 
-GO makes Kumo a candidate for the week 8 choice. It does not replace S by itself: cost at the alert rule of S, calibration and scoring time are reported next to it. Numbers to beat (S since 24 Dec 2026): PR-AUC 0.1116 pooled (blocks 0.1457, 0.1237, 0.0964, 0.0827), recall 0.215 and 0.241, cost 80.8%.
+GO makes Kumo a candidate for the week 8 choice. It does not replace the XGBoost model by itself: cost at the alert rule of the XGBoost model, calibration and scoring time are reported next to it. Numbers to beat (the XGBoost model since 24 Dec 2026): PR-AUC 0.1116 pooled (blocks 0.1457, 0.1237, 0.0964, 0.0827), recall 0.215 and 0.241, cost 80.8%.
 
 How to read the other comparisons (they never change the decision):
 
-| Kumo-100 against XGB-100 | Kumo-100 against S | Reading |
+| Kumo with 100 columns against XGBoost with 100 columns | Kumo with 100 columns against the XGBoost model | Reading |
 |---|---|---|
 | better | better | GO |
 | better | not better | Better model per column, but 100 columns cost too much |
@@ -164,7 +164,7 @@ How to read the other comparisons (they never change the decision):
 |---|---|---|---|
 | 0 | Other experiment finished, GPU free, 7.3 branch merged; new branch `feat/foundation-model`. Recheck the PyPI version and the limits page | minutes | you approve the downloads |
 | A | **CPU check, about 0.3 GB.** Small model, CPU torch. 1,000 context rows (100 failures) and 1,000 query rows (100 failures), both from fold 1's *training* parts, query from the later inner slice (`inner_time_split`). Never an evaluation block | download plus a few minutes | see 5.1 |
-| P | Prepare: columns, contexts and query tables to `data/parquet/kumo/`; XGB-100 scores. CPU only | about 5 to 10 min (estimate) | checks pass |
+| P | Prepare: columns, contexts and query tables to `data/parquet/kumo/`; XGBoost with 100 columns scores. CPU only | about 5 to 10 min (estimate) | checks pass |
 | B | **GPU check, about 2.8 GB.** Large model, one full fold 1 context of 60,000 rows, 4,096 query rows from the inner slice (context drawn only from the earlier part). Record peak memory, fit time and time per 1,000 rows; project the total | download plus about 5 min | see 5.2 |
 | C | Commit the rule and settings if you want a dated record. Then score four folds by eight draws, saving after each draw so it can resume | about 1 to 1.5 h (estimate) | |
 | D | Report, limits table, PROGRESS.md entry, tests, ruff | about 5 min | |
@@ -187,7 +187,7 @@ How to read the other comparisons (they never change the decision):
 
 If memory is the problem, first reduce query rows per call. `offload="cpu"` is documented as needing `cuda-bindings`, which PyTorch's CUDA wheels install only on Linux [S17], so do not count on it here.
 
-**Subsampling passes is the last resort.** If ever used: keep all failures and a random 25% of passes per block, weight each pass by 4 in every measure, and score S on the same parts. I tested this on the saved scores of the week 7 S (30 draws):
+**Subsampling passes is the last resort.** If ever used: keep all failures and a random 25% of passes per block, weight each pass by 4 in every measure, and score the XGBoost model on the same parts. I tested this on the saved scores of the week 7 XGBoost model (30 draws):
 
 | Passes kept | Rows to score | Weighted PR-AUC, mean | Standard deviation from sampling |
 |---|---|---|---|
@@ -214,7 +214,7 @@ Below 25% the noise is as large as the effects we look for. The paired differenc
 |---|---|---|
 | `src/context.py` | project | `draw_context(y, size, seed)` returning row positions and pass share; `rank_columns(models, k)`; in-fold fill rule |
 | `tests/test_context.py` | project | All failures kept, size respected, pass share correct, same seed gives same rows, ranking uses training input only, correction recovers a known rate |
-| `scripts/experiments/kumo_prepare.py` | project | Per fold: columns, context tables, query table **without labels**, XGB-100 scores; calls `assert_no_test` |
+| `scripts/experiments/kumo_prepare.py` | project | Per fold: columns, context tables, query table **without labels**, XGBoost with 100 columns scores; calls `assert_no_test` |
 | `scripts/experiments/kumo_score.py` and its `.lock` | isolated | Inline metadata: SDM 0.4.0, torch 2.14.1 from the explicit `cu130` index, pandas, pyarrow. Reads tables, writes raw scores, timings and peak memory |
 | `scripts/experiments/kumo_report.py` | project | Rule in the docstring; writes `docs/results/foundation_model.md` |
 | `data/parquet/kumo/` | | Git-ignored tables and scores |
@@ -236,15 +236,15 @@ Measured on 2026-12-26 with Kumo Tabular large, 100 columns and 8 draws, unless 
 | Question | Answer | Where |
 |---|---|---|
 | Which 60,000 rows? | All training failures plus random passes; 4.0% to 9.0% failures. One draw is not enough: single draws give PR-AUC 0.074 to 0.116, the average of eight 0.118 | [main](results/foundation_model.md) |
-| Can probabilities be corrected? | Mostly. After the correction the mean prediction is close to the failure rate in block 1 (0.96% against 0.91%), and too high in blocks 2 and 4 (1.09% against 0.89%, 0.50% against 0.35%). In block 3 it is four times too high (1.22% against 0.31%), S 2.5 times (0.77%) | [main](results/foundation_model.md) |
-| Which 100 columns? | The top 100 by XGBoost gain inside the fold. They are enough: XGBoost on them scores 0.1147, S with 767 columns 0.1116 | [main](results/foundation_model.md) |
+| Can probabilities be corrected? | Mostly. After the correction the mean prediction is close to the failure rate in block 1 (0.96% against 0.91%), and too high in blocks 2 and 4 (1.09% against 0.89%, 0.50% against 0.35%). In block 3 it is four times too high (1.22% against 0.31%), the XGBoost model 2.5 times (0.77%) | [main](results/foundation_model.md) |
+| Which 100 columns? | The top 100 by XGBoost gain inside the fold. They are enough: XGBoost on them scores 0.1147, the XGBoost model with 767 columns 0.1116 | [main](results/foundation_model.md) |
 | More than 100 columns? | They run, but do not help. Small model: 0.0936 with 415 to 448 columns, 0.0999 with 100 | [columns](results/foundation_model_columns.md) |
 | Does the size of the model matter? | Yes. With the same 100 columns: large 0.1184, small 0.0999, better in 4 of 4 blocks | [columns](results/foundation_model_columns.md) |
 | 80% to 99% missing cells? | No problem seen. On the same columns it is level with XGBoost (+0.0036, interval -0.0013 to +0.0084) | [main](results/foundation_model.md) |
-| Later data? | Uneven. Better than S in blocks 2 and 4, worse in 1 and 3. In block 3 it keeps flagging parts from S24, whose burst of failures was over | [main](results/foundation_model.md), [stations](results/foundation_model_stations.md) |
+| Later data? | Uneven. Better than the XGBoost model in blocks 2 and 4, worse in 1 and 3. In block 3 it keeps flagging parts from S24, whose burst of failures was over | [main](results/foundation_model.md), [stations](results/foundation_model_stations.md) |
 | Single table? | Met: features are already joined per part | |
-| Imbalance? | Works with all failures in the context. The cost with the alert rule is the same as for S (80.7% against 80.8%) | [main](results/foundation_model.md) |
-| Hardware? | RTX 3060, natively on Windows. Up to 4.8 GiB of graphics memory; 37 s to read a context and 0.60 s per 1,000 parts and draw, 66 minutes for all four blocks. S scores 1.18 million parts in 20 s on the processor | [main](results/foundation_model.md) |
+| Imbalance? | Works with all failures in the context. The cost with the alert rule is the same as for the XGBoost model (80.7% against 80.8%) | [main](results/foundation_model.md) |
+| Hardware? | RTX 3060, natively on Windows. Up to 4.8 GiB of graphics memory; 37 s to read a context and 0.60 s per 1,000 parts and draw, 66 minutes for all four blocks. The XGBoost model scores 1.18 million parts in 20 s on the processor | [main](results/foundation_model.md) |
 | Fast enough for a web service? | Yes for single parts: 0.11 s with one context, about 0.9 s with eight (calculated). It needs a graphics card with about 9.5 GiB free and about 5 minutes to start (calculated) | [columns](results/foundation_model_columns.md) |
 
 ## 8. What you must do or decide
@@ -258,7 +258,7 @@ Measured on 2026-12-26 with Kumo Tabular large, 100 columns and 8 draws, unless 
 
 ## 9. Fallbacks
 
-1. **SDM fails on Windows, torch works: TabICLv2 through its own package** (`tabicl` 2.2.1, BSD-3-Clause, classifier weights 110 MB [S18]). It needs torch 2.2 or later and no NVIDIA library, uses the same context-and-query idea, and Kumo's training schedule resembles it, so the prepared tables, rule and report stay the same. Its Windows support, speed and memory on this card were not checked. Name the model clearly in the report; it then answers "does an open tabular foundation model beat S?", not "does Kumo?".
+1. **SDM fails on Windows, torch works: TabICLv2 through its own package** (`tabicl` 2.2.1, BSD-3-Clause, classifier weights 110 MB [S18]). It needs torch 2.2 or later and no NVIDIA library, uses the same context-and-query idea, and Kumo's training schedule resembles it, so the prepared tables, rule and report stay the same. Its Windows support, speed and memory on this card were not checked. Name the model clearly in the report; it then answers "does an open tabular foundation model beat the XGBoost model?", not "does Kumo?".
 2. **CUDA torch fails on Windows: WSL2.** Ubuntu-22.04 is installed. This means a second set of downloads (Linux torch wheel 529 MB plus separate NVIDIA libraries of unknown size). Ask before starting.
 3. **Neither works in the time box:** record a no-go on feasibility and continue with 8.1.
 

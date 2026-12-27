@@ -1,6 +1,6 @@
 # Architecture
 
-How the working model S is trained, saved and used. For engineers who are new to this repository. What the model is worth, and where it fails, is in the [validation report](validation_report.md) and the [error analysis](results/error_analysis.md).
+How the XGBoost model is trained, saved and used. For engineers who are new to this repository. What the model is worth, and where it fails, is in the [validation report](validation_report.md) and the [error analysis](results/error_analysis.md).
 
 ## The whole system
 
@@ -10,7 +10,7 @@ flowchart TD
     build --> train[src/train.py]
     config[config.json] --> train
     manifest[data_manifest.json<br/>checksums] --> train
-    train --> bundle[(models/model_s/version<br/>model, column list, alert rule, metadata)]
+    train --> bundle[(models/part_failure_xgb/version<br/>model, column list, alert rule, metadata)]
     bundle --> registry[src/registry.py<br/>which model is in use]
     registry --> score[src/score.py<br/>files of parts]
     registry --> monitor[src/monitor.py<br/>checks]
@@ -28,12 +28,12 @@ flowchart TD
 
 | Piece | What it does |
 |---|---|
-| `config.json` | All settings of S: training, XGBoost, alert rule |
+| `config.json` | All settings of the XGBoost model: training, XGBoost, alert rule |
 | [src/build.py](../src/build.py) | Makes the time split and the feature tables from the Parquet files |
-| [src/train.py](../src/train.py) | Fits S and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
+| [src/train.py](../src/train.py) | Fits the XGBoost model and saves it as one folder. Stops on uncommitted code, changed data files, or a part of the locked test split |
 | [src/registry.py](../src/registry.py) | Says which saved model is in use, and goes back to the one before |
 | [src/runs.py](../src/runs.py) | Opens the list of all training and fold runs |
-| [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of S. Reads nothing but the part's own row |
+| [src/features/featurize.py](../src/features/featurize.py) | `build_features`: raw part to the 767 columns of the XGBoost model. Reads nothing but the part's own row |
 | [src/score.py](../src/score.py) | Scores files. Can shift the scores to the recent failure rate |
 | [src/monitor.py](../src/monitor.py) | Compares a batch with the training period, and scores with known results |
 | [src/api.py](../src/api.py) | Scores up to 1,000 parts per request, with the stations that raised each score |
@@ -144,7 +144,7 @@ Nothing in this repository retrains by itself: this is the recommended way to ru
 ```
 uv run python src/train.py
 uv run python src/registry.py list
-uv run python src/registry.py promote model_s/<version> --reason "new batch" --parts <numeric file> <categorical file>
+uv run python src/registry.py promote part_failure_xgb/<version> --reason "new batch" --parts <numeric file> <categorical file>
 ```
 
 Then restart the service. If the new model causes trouble, go back and restart again:
@@ -189,4 +189,4 @@ GitHub runs lint, format and all tests on every push ([ci.yml](../.github/workfl
 - **Nothing runs the monitor for you.** It is a command: someone, or a scheduler, has to start it and read the warnings.
 - **A new model needs a restart** of the service. The registry is a file on one computer, made for one person at a time.
 - **Requests are not stored**, so they cannot be compared with later results.
-- **One part, one row.** Features that need other parts, such as copies of the same part, are not possible here and are kept out of S on purpose.
+- **One part, one row.** Features that need other parts, such as copies of the same part, are not possible here and are kept out of the XGBoost model on purpose.

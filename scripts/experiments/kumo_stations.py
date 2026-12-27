@@ -1,10 +1,11 @@
 """Week 7.4, extra: do NVIDIA Kumo Tabular and XGBoost rely on the same stations?
 
 All columns of one station are shuffled together between the parts of a block, and the fall in
-PR-AUC is measured, for Kumo-100 (large, draw 0) and for XGB-100 on the same parts with the same
-shuffles. To save time: every failure and 14,000 random passes per block, passes weighted up to
-their real number, one shuffle per station. The route flag and the total count belong to no single
-station, and S32, S33 and the flag carry the same information, so these are shown but not ranked.
+PR-AUC is measured, for Kumo with 100 columns (large, draw 0) and for XGBoost with 100 columns on
+the same parts with the same shuffles. To save time: every failure and 14,000 random passes per
+block, passes weighted up to their real number, one shuffle per station. The route flag and the
+total count belong to no single station, and S32, S33 and the flag carry the same information, so
+these are shown but not ranked.
 
 Fixed before any evaluation part was scored (docs/foundation_model_plan.md). It describes the
 models, not causes, and does not change the go or no-go. Test split never read. Writes
@@ -59,7 +60,9 @@ def prepare() -> None:
         p = {name: model.predict(t) for name, t in tables.items()}
         gap = np.abs(p["nothing"] - scores.xgb_100.to_numpy()[rows]).max()
         if gap > 1e-6:
-            raise ValueError(f"fold {k}: XGB-100 differs from the saved scores by {gap:.1e}")
+            raise ValueError(
+                f"fold {k}: XGBoost with 100 columns differs from the saved scores by {gap:.1e}"
+            )
         pd.concat(tables.values(), ignore_index=True).to_parquet(
             folder / "stations_query.parquet", index=False
         )
@@ -121,7 +124,7 @@ def report() -> None:
         "passes weighted up. Kumo is the large model with one draw. Test split not read.",
         "",
         "PR-AUC before shuffling, blocks 1 to 4: Kumo "
-        f"{', '.join(f'{v:.4f}' for v in base['Kumo'])}; XGB-100 "
+        f"{', '.join(f'{v:.4f}' for v in base['Kumo'])}; XGBoost with 100 columns "
         f"{', '.join(f'{v:.4f}' for v in base['XGB'])}.",
         "",
         md_table(pd.DataFrame(rows)),
@@ -130,7 +133,8 @@ def report() -> None:
         f"({', '.join(sorted(top['Kumo'] & top['XGB']))}).",
         "",
         "In block 3 the single Kumo draw ranks poorly before any shuffling, so its falls there say "
-        "little. It catches as many failures in the riskiest 1% as XGB-100, but most of the other "
+        "little. It catches as many failures in the riskiest 1% as XGBoost with 100 columns, but "
+        "most of the other "
         "parts there visited L1_S24, whose burst of failures came earlier. Read blocks 1, 2 and 4.",
         "",
         "One shuffle per station and a sample of the passes, so small falls are noise. A station "

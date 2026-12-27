@@ -91,7 +91,11 @@ def main() -> None:
 
     ys = []
     a_scores = {k: [] for k in ("full honest", "full leaky", "small honest", "small leaky")}
-    b_scores = {"S": [], "S + route encoding (leaky)": [], "S + route encoding (honest)": []}
+    b_scores = {
+        "XGBoost model": [],
+        "XGBoost model + route encoding (leaky)": [],
+        "XGBoost model + route encoding (honest)": [],
+    }
     overlaps, gain_shares = [], []
     for f in folds:
         assert_no_test(labels[f.train])
@@ -135,12 +139,12 @@ def main() -> None:
         te_tr = route_failure_rate(path, y_pool, train_ids, d.ids_train, own=True)
         te_ev = route_failure_rate(path, y_pool, train_ids, d.ids_eval, own=False)
         feats = {
-            "S": (None, None),
-            "S + route encoding (leaky)": (
+            "XGBoost model": (None, None),
+            "XGBoost model + route encoding (leaky)": (
                 leak_te.loc[d.ids_train].to_numpy(),
                 leak_te.loc[d.ids_eval].to_numpy(),
             ),
-            "S + route encoding (honest)": (te_tr, te_ev),
+            "XGBoost model + route encoding (honest)": (te_tr, te_ev),
         }
         for name, (ft, fe) in feats.items():
             a, b = base_t, base_e
@@ -184,11 +188,13 @@ def main() -> None:
     b_rows = [row(k, v) for k, v in b_scores.items()]
 
     # keep rule for the honest encoding, the only version that could enter the working model
-    base, cand = b_scores["S"], b_scores["S + route encoding (honest)"]
-    p_pair = {"S": np.concatenate(base), "honest": np.concatenate(cand)}
+    base, cand = b_scores["XGBoost model"], b_scores["XGBoost model + route encoding (honest)"]
+    p_pair = {"XGBoost model": np.concatenate(base), "honest": np.concatenate(cand)}
     boot = paired_bootstrap(y, p_pair, {"ap": average_precision_score}, N_BOOT, seed=0)
-    lo, hi = interval(boot[("honest", "ap")] - boot[("S", "ap")])
-    diff = average_precision_score(y, p_pair["honest"]) - average_precision_score(y, p_pair["S"])
+    lo, hi = interval(boot[("honest", "ap")] - boot[("XGBoost model", "ap")])
+    diff = average_precision_score(y, p_pair["honest"]) - average_precision_score(
+        y, p_pair["XGBoost model"]
+    )
     not_worse = sum(
         average_precision_score(yk, c) >= average_precision_score(yk, b)
         for yk, b, c in zip(ys, base, cand, strict=True)
@@ -219,7 +225,8 @@ def main() -> None:
         f"computed out-of-fold in the training rows (smoothing {SMOOTHING}). Share of XGBoost "
         f"gain taken by the leaky feature per fold: {[f'{g:.0%}' for g in gain_shares]}.",
         "",
-        f"Keep rule for the honest encoding against S ({N_BOOT} paired bootstrap resamples): "
+        f"Keep rule for the honest encoding against the XGBoost model ({N_BOOT} paired bootstrap "
+        "resamples): "
         f"{diff:+.4f} ({lo:+.4f} to {hi:+.4f}), not worse in {not_worse} of {len(ys)} blocks, "
         f"so it {'passes' if kept else 'does not pass'}.",
         "",

@@ -1,8 +1,8 @@
 # Week 7 review
 
-Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 and 7.7 are done. Subtask 7.5, a detailed document comparing S and the NVIDIA model, is drafted but not finished, and 7.6, the new name for S, has not started, so week 7 is not closed yet.
+Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 and 7.7 are done. Subtask 7.5, a detailed document comparing the XGBoost model and the NVIDIA model, is drafted but not finished, and 7.6, the new name for the XGBoost model, has not started, so week 7 is not closed yet.
 
-**Note (24 Dec 2026):** week 8.1 changed the settings of S and its alert rule, and the reports linked below were run again. The numbers in this sheet describe S as it was in week 7, except those of 7.4, which was run on 26 Dec 2026 against the new S. The reports of that time are in git at `20e3e80`.
+**Note (24 Dec 2026):** week 8.1 changed the settings of the XGBoost model and its alert rule, and the reports linked below were run again. The numbers in this sheet describe the XGBoost model as it was in week 7, except those of 7.4, which was run on 26 Dec 2026 against the new XGBoost model. The reports of that time are in git at `20e3e80`.
 
 Do the toy demo in section 5 before you read questions 6 to 8 in section 4, because they give away what it should show.
 
@@ -26,7 +26,7 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 | 7.3 Note for a process engineer | [station_note.md](../station_note.md) | No causes claimed |
 | 7.4 NVIDIA comparison | [plan and limits table](../foundation_model_plan.md), [result](../results/foundation_model.md), [more columns, time and memory](../results/foundation_model_columns.md), [stations](../results/foundation_model_stations.md) | Rule approved and committed before the run |
 | 7.5 Detailed comparison document | [model_comparison.md](../model_comparison.md), [model_overlap.md](../results/model_overlap.md) | **Draft.** Your review is missing |
-| 7.7 Three steps to improve S | [fewer columns](../results/fewer_columns.md), [recent normal value](../results/recent_normal.md), [failures S misses](../results/failure_groups.md), [forest scores](../results/forest_scores.md), [significant samples](../results/significant_samples.md) | Every rule committed before its run |
+| 7.7 Three steps to improve the XGBoost model | [fewer columns](../results/fewer_columns.md), [recent normal value](../results/recent_normal.md), [failures the XGBoost model misses](../results/failure_groups.md), [forest scores](../results/forest_scores.md), [significant samples](../results/significant_samples.md) | Every rule committed before its run |
 | Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 
@@ -34,17 +34,17 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 
 ## 3. Key numbers
 
-**S now** has 767 columns: the route flag, the route counts, 13 categorical columns and 702 raw numeric columns. It uses 10% of the passes and all failures, 200 trees, learning rate 0.05 and depth 3, and averages three seeds.
+**The XGBoost model now** has 767 columns: the route flag, the route counts, 13 categorical columns and 702 raw numeric columns. It uses 10% of the passes and all failures, 200 trees, learning rate 0.05 and depth 3, and averages three seeds.
 
 On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%):
 
 | Model | PR-AUC | Recall at 1% alerts | Recall at 3% alerts | Cost against flagging nothing |
 |---|---|---|---|---|
-| S after week 6 | 0.0608 | 0.162 | 0.188 | 87.1% |
-| S with the new training setting | 0.0789 | 0.182 | 0.209 | 84.2% |
-| S with the raw columns back (**current**) | 0.0880 | 0.211 | 0.236 | 81.1% |
+| The XGBoost model after week 6 | 0.0608 | 0.162 | 0.188 | 87.1% |
+| The XGBoost model with the new training setting | 0.0789 | 0.182 | 0.209 | 84.2% |
+| The XGBoost model with the raw columns back (**current**) | 0.0880 | 0.211 | 0.236 | 81.1% |
 
-PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
+PR-AUC of the current XGBoost model per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 
 | Decision (7.1) | Result |
 |---|---|
@@ -60,10 +60,10 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 
 | File | Private | Public |
 |---|---|---|
-| Week 6 S, MCC-best threshold | 0.190 | 0.175 |
-| New S, cost rule | 0.222 | 0.213 |
-| New S with timing, cost rule | 0.223 | 0.213 |
-| N (record copies, benchmark only) | 0.237 | 0.244 |
+| Week 6 XGBoost model, MCC-best threshold | 0.190 | 0.175 |
+| New XGBoost model, cost rule | 0.222 | 0.213 |
+| New XGBoost model with timing, cost rule | 0.223 | 0.213 |
+| Neighbour model (record copies, benchmark only) | 0.237 | 0.244 |
 
 **Stations (7.3):**
 
@@ -74,11 +74,11 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 | Same route, measured at S38 | 0.6% fail (2 of 336), but 98.8% are second records of an earlier part |
 | Parts flagged mainly because of S24 | 21%, 11% and 3% fail in blocks 2, 3 and 4 |
 
-**NVIDIA Kumo Tabular (7.4, against the S of week 8.1):**
+**NVIDIA Kumo Tabular (7.4, against the XGBoost model of week 8.1):**
 
-| Model | PR-AUC | Better than S in | Recall at 3% alerts | Cost against flagging nothing |
+| Model | PR-AUC | Better than the XGBoost model in | Recall at 3% alerts | Cost against flagging nothing |
 |---|---|---|---|---|
-| S, 767 columns | 0.1116 | | 0.241 | 80.8% |
+| XGBoost model, 767 columns | 0.1116 | | 0.241 | 80.8% |
 | XGBoost, 100 columns | 0.1147 | 4 of 4 blocks | 0.244 | 80.9% |
 | Kumo large, 100 columns | 0.1184 | 2 of 4 blocks | 0.238 | 80.7% |
 | Kumo small, 100 columns | 0.0999 | 2 of 4 blocks | 0.228 | 80.7% |
@@ -86,17 +86,17 @@ PR-AUC of the current S per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 
 Decision: **no-go**. Two of the three conditions of the rule failed.
 
-**Three steps to improve S (7.7, each version tested once on the four blocks):**
+**Three steps to improve the XGBoost model (7.7, each version tested once on the four blocks):**
 
-| Version | PR-AUC | Not worse than S in | Recall at 3% alerts | Cost against flagging nothing |
+| Version | PR-AUC | Not worse than the XGBoost model in | Recall at 3% alerts | Cost against flagging nothing |
 |---|---|---|---|---|
-| S | 0.1116 | | 0.241 | 80.8% |
+| XGBoost model | 0.1116 | | 0.241 | 80.8% |
 | Step 1: 25 columns | 0.1115 | 2 of 4 blocks | 0.230 | 80.4% |
 | Step 2b: distance to the recent normal value | 0.1118 | 2 of 4 blocks | 0.245 | 80.6% |
 | Step 2c: Isolation Forest scores | 0.1109 | 1 of 4 blocks | 0.237 | 80.7% |
 | Step 3: 5 random passes per failure, noisy failures count half | 0.0975 | 0 of 4 blocks | 0.236 | 81.0% |
 
-Decision: **S is unchanged**. No version passed the rule.
+Decision: **the XGBoost model is unchanged**. No version passed the rule.
 
 ## 4. Be able to explain, without notes
 
@@ -137,13 +137,13 @@ Decision: **S is unchanged**. No version passed the rule.
 - Kumo's one draw in block 3 scored 0.017. It was not a bug: it kept flagging parts from S24 after the burst of failures there had ended.
 - NVIDIA's preparation rotates three ways of scaling numbers over the members of an ensemble. With one member per draw it would always have used the first; this was found and fixed before any score was seen.
 
-- Kumo scored 0.276 on Kaggle (private MCC) against 0.248 for S, but 62% of the parts that only Kumo flags have a copy that failed in the training data. The gain comes largely from copies, not from better prediction.
+- Kumo scored 0.276 on Kaggle (private MCC) against 0.248 for the XGBoost model, but 62% of the parts that only Kumo flags have a copy that failed in the training data. The gain comes largely from copies, not from better prediction.
 
 ## 7. Open items and caveats
 
 - **7.4** tested one setting of the large model. The columns were ranked by XGBoost, which favours XGBoost. Kumo Relational was not tried.
-- **Fewer columns:** XGBoost with the 100 best columns per fold is slightly better than S (+0.0032, 4 of 4 blocks) at about the same cost. It was seen in a side comparison, not chosen by a rule.
-- **Significant samples (7.7, step 3):** hard passes were compared with random ones only on the last 15% of the training parts, never on the four blocks. S got its 33 passes per failure from those blocks (week 8.1), so they favour S.
+- **Fewer columns:** XGBoost with the 100 best columns per fold is slightly better than the XGBoost model (+0.0032, 4 of 4 blocks) at about the same cost. It was seen in a side comparison, not chosen by a rule.
+- **Significant samples (7.7, step 3):** hard passes were compared with random ones only on the last 15% of the training parts, never on the four blocks. The XGBoost model got its 33 passes per failure from those blocks (week 8.1), so they favour the XGBoost model.
 - **S38 (proposal, your decision):** report the final week 8 score with and without its four columns, because part of the gain (0.0134 PR-AUC) comes from recognizing repeat records.
 - **Raw column list:** it was chosen by fill rate, without labels, on a window that overlaps blocks 1 and 2 and part of block 3. The effect is probably small, but was not measured.
 - **Depth 3** was the shallowest depth tested. Shallower trees are a candidate for 8.1.

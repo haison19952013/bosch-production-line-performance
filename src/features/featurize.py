@@ -1,4 +1,4 @@
-"""The one function that turns raw part rows into the columns of the working model S.
+"""The one function that turns raw part rows into the columns of the XGBoost model.
 
 Training data, batch scoring and later the API all go through ``build_features``, so a part gets the
 same columns everywhere. It reads no files and needs nothing but the part's own row and a
@@ -16,10 +16,10 @@ from src.features.stations import STATION
 
 @dataclass(frozen=True)
 class FeatureSpec:
-    """What must be known to build the columns of S. The order of the lists matters."""
+    """What must be known to build the columns of the model. The order of the lists matters."""
 
     numeric_columns: list[str]  # every raw numeric column, needed to count per station
-    kept_columns: list[str]  # raw numeric columns that S uses as they are
+    kept_columns: list[str]  # raw numeric columns that the XGBoost model uses as they are
     category_levels: dict[str, list[str]]  # raw categorical column -> levels, most common first
 
     def to_json(self) -> str:
@@ -81,7 +81,8 @@ def count_stations(parts: pd.DataFrame, numeric_columns: list[str]) -> pd.DataFr
 
 
 def build_features(parts: pd.DataFrame, spec: FeatureSpec) -> pd.DataFrame:
-    """Columns of S for ``parts``: route flag, station counts, raw columns, categorical columns.
+    """Columns of the model for ``parts``: route flag, station counts, raw columns, categorical
+    columns.
 
     Rows keep the order of ``parts`` and the index starts at 0. Columns are found by name, so their
     order in ``parts`` does not matter and extra ones are ignored. A categorical value outside the

@@ -54,7 +54,7 @@ def make_parts(n: int, seed: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFr
     categorical = pd.DataFrame(
         {
             "Id": ids,
-            "L0_S1_F25": np.where(visits["L0_S1"], "T1", None),  # one value: S must drop it
+            "L0_S1_F25": np.where(visits["L0_S1"], "T1", None),  # one value: the model must drop it
             "L3_S32_F3854": np.where(visits[S32], rng.choice(["T2", "T8"], n), None),
         }
     )

@@ -1,14 +1,15 @@
-"""Score settings of S on the four rolling folds and add the result to the list of runs.
+"""Score settings of the model on the four rolling folds and add the result to the list of runs.
 
 Usage:
-    uv run python scripts/experiments/fold_run.py --name S
+    uv run python scripts/experiments/fold_run.py --name current
     uv run python scripts/experiments/fold_run.py --name "depth 6" --set xgboost.max_depth=6
 
 ``--set`` changes settings of config.json for this run only. A run takes 1 to 3 minutes; look at
 the runs with ``uv run python src/runs.py``. Test split never read.
 
-To try something, not to choose S: the more settings are compared on the same folds, the more the
-best one is luck. A change of S needs a rule written down before the run (docs/roadmap.md).
+To try something, not to choose the XGBoost model: the more settings are compared on the same folds,
+the more the best one is luck. A change of the XGBoost model needs a rule written down before the
+run (docs/roadmap.md).
 """
 
 import argparse

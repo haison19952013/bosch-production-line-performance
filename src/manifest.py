@@ -30,13 +30,17 @@ SCORING_FILES = ("test_numeric.parquet", "test_categorical.parquet")  # unlabell
 
 
 def code_state() -> dict:
-    """The commit that is checked out, and whether files differ from it."""
+    """The commit that is checked out, and whether files differ from it.
+
+    ``exercises/`` does not count: no code of the project uses the learner's own files there.
+    """
 
     def git(*args: str) -> str:
         done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
         return done.stdout.strip()
 
-    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+    changes = git("status", "--porcelain", "--", ".", ":(exclude)exercises")
+    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(changes)}
 
 
 def sha256_file(path: Path) -> str:

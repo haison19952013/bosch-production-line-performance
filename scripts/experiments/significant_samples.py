@@ -1,10 +1,12 @@
 """Week 7.7, step 3: does the XGBoost model learn more from significant parts than from random ones?
 
-The user's idea (src/research/significant.py). Settings and columns of S, three seeds. Versions:
+The user's idea (src/research/significant.py). Settings and columns of the XGBoost model, three
+seeds. Versions:
 
   hard passes      every failure and 5 random passes per failure, then 5 more per failure in each
                    round: half those the model scores highest, half random; at most 35 per failure
-  noisy failures   the passes of S, but failures that look like noise count 1/2 or 1/4
+  noisy failures   the passes of the XGBoost model, but failures that look like noise count 1/2 or
+                   1/4
   both             the two above together
 
 Each has a control: random passes only, the same number of random failures counting less, and both.
@@ -12,15 +14,15 @@ Each has a control: random passes only, the same number of random failures count
 Rule, written before the run. Scores are the mean PR-AUC on the last 15% of the training parts:
 1. Number of passes: the best round of "hard passes", stopping after two rounds without a gain. The
    control uses the same number. Weight: the better of 1/2 and 1/4; the control uses the same.
-2. Only versions that beat their own control can be chosen. The highest of these and S is chosen; if
-   that is S, the evaluation blocks are not used.
+2. Only versions that beat their own control can be chosen. The highest of these and the XGBoost
+   model is chosen; if that is the XGBoost model, the evaluation blocks are not used.
 3. Otherwise one test on the four blocks (src/research/version_test.py), with the control beside it.
-   It replaces S if the three conditions of week 7.7 hold and it has a higher PR-AUC than its
-   control.
+   It replaces the XGBoost model if the three conditions of week 7.7 hold and it has a higher PR-AUC
+   than its control.
 
 Probabilities on the blocks: the odds are multiplied so that the training parts average the failure
-rate of the training period, because the correction of S assumes random passes. The test split is
-never read. Writes docs/results/significant_samples.md.
+rate of the training period, because the correction of the XGBoost model assumes random passes. The
+test split is never read. Writes docs/results/significant_samples.md.
 
 Usage: uv run python scripts/experiments/significant_samples.py   (about 40 minutes)
 """
@@ -58,7 +60,8 @@ WEIGHTS = (0.5, 0.25)
 
 @dataclass(frozen=True)
 class Plan:
-    """How to train: ``hard`` passes in ``rounds`` (0: the draw of S), ``weight`` of ``light``."""
+    """How to train: ``hard`` passes in ``rounds`` (0: the draw of the model), ``weight`` of
+    ``light``."""
 
     rounds: int = 0
     hard: bool = False
@@ -104,7 +107,8 @@ class Inner:
 
 
 def first_scores(k: int) -> tuple[dict, dict]:
-    """PR-AUC of S, of every round and of every weight; and the lighter failures of the fold."""
+    """PR-AUC of the model, of every round and of every weight; and the lighter failures of the
+    fold."""
     d, out = Inner(k), {}
     for hard in (True, False):
         chains = [pass_rounds(d.x, d.y, d.rows, np.ones(len(d.y)), s, hard, ROUNDS) for s in SEEDS]
@@ -160,14 +164,14 @@ def main() -> None:
     versions = {"hard passes": hard, "noisy failures": weighted, "both": both}
     mean = {p: float(np.mean(v)) for p, v in scores.items()}
     allowed = {n: p for n, p in versions.items() if mean[p] > mean[p.control()]}
-    best = max({"S": Plan(), **allowed}.items(), key=lambda v: mean[v[1]])[0]
+    best = max({"XGBoost model": Plan(), **allowed}.items(), key=lambda v: mean[v[1]])[0]
 
     def line(name: str, p: Plan) -> dict:
         return {
             "version": name,
             **{f"fold {i + 1}": f"{v:.4f}" for i, v in enumerate(scores[p])},
             "mean PR-AUC": f"{mean[p]:.4f}",
-            "against S": "" if p == Plan() else f"{mean[p] - mean[Plan()]:+.4f}",
+            "against the XGBoost model": "" if p == Plan() else f"{mean[p] - mean[Plan()]:+.4f}",
         }
 
     rounds = pd.DataFrame(
@@ -179,7 +183,7 @@ def main() -> None:
         }
         for r in range(1, ROUNDS + 1)
     )
-    table = [line("S", Plan())]
+    table = [line("XGBoost model", Plan())]
     for name, p in versions.items():
         table += [line(name, p), line(f"control of {name}", p.control())]
     weights = [line(f"{p.light} failures count {p.weight}", p) for p in scores
@@ -209,9 +213,10 @@ def main() -> None:
         f"{weighted.weight}. Better than their control: {', '.join(allowed) or 'none'}.",
         "",
     ]
-    if best == "S":
-        text += ["**No version that beats its control beats S here, so the evaluation blocks were "
-                 "not used. S stays.**"]  # fmt: skip
+    if best == "XGBoost model":
+        text += ["**No version that beats its control beats the XGBoost model here, so the "
+                 "evaluation blocks were "
+                 "not used. The XGBoost model stays.**"]  # fmt: skip
     else:
         with ProcessPoolExecutor(WORKERS) as pool:
             df = pd.concat(pool.map(partial(block_scores, plan=versions[best]), range(4)))

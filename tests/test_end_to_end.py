@@ -79,8 +79,9 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
     assert "1 passed" in run(folder, "-m", "pytest", "-q", parity)  # training and scoring agree
     run(folder, "src/manifest.py", "--write")
     run(folder, "src/train.py", "--allow-dirty")
-    (model,) = (folder / "models" / "model_s").iterdir()
-    first = f"model_s/{model.name}"  # --force: the code may have uncommitted changes during a test
+    (model,) = (folder / "models" / "part_failure_xgb").iterdir()
+    # --force: the code may have uncommitted changes during a test
+    first = f"part_failure_xgb/{model.name}"
     promote = ["src/registry.py", "promote", "--force", "--reason", "test"]
     assert f"in use: {first}" in run(folder, *promote, first)
     files = [folder / "parquet" / f"test_{n}.parquet" for n in ("numeric", "categorical")]
@@ -116,7 +117,7 @@ def test_build_train_score_and_serve_find_the_planted_route(folder):
     # the service gives exactly the scores of the file; after a promotion and a restart it holds the
     # new model, and after a rollback and a restart the first one again
     run(folder, "src/train.py", "--window", "fold 4", "--allow-dirty")
-    (second,) = {f"model_s/{p.name}" for p in model.parent.iterdir()} - {first}
+    (second,) = {f"part_failure_xgb/{p.name}" for p in model.parent.iterdir()} - {first}
     body = as_request(numeric.head(200), pd.read_parquet(files[1]).head(200))
     same = {}
     steps = [

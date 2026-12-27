@@ -2,6 +2,8 @@
 
 Plan: [docs/plan.md](docs/plan.md). Plan start 2026-12-10 (week 1; restarted from 2026-10-26, all weeks shifted by 45 days, week 24 starts 2027-05-20). Update the sheet for hours and ratings; use this file for what was done and why.
 
+**Names (27 Dec 2026):** "S" and "model S" in the entries below are the old name of the XGBoost model, saved as `part_failure_xgb` since then and as `model_s` before. "N" is the neighbour model, "XGB-100" and "Kumo-100" are XGBoost and Kumo with 100 columns.
+
 ## Status
 
 | Week | Status | Notes |
