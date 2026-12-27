@@ -30,23 +30,16 @@ from functools import partial
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score
 
-from src.features.tables import keep_part_sql, kept_columns, load_ids
-from src.model.working_model import POOL_PCT, category_candidates, fit, load_training
+from src.features.tables import kept_columns
+from src.model.working_model import fit
 from src.my_dirs import PARQUET, RESULTS
-from src.research.comparison import Comparison, same_parts
 from src.research.fold_data import load_fold, matrices
-from src.research.fold_models import SCORES, WORKERS
+from src.research.fold_models import WORKERS
 from src.research.recent import recent_median
 from src.research.reporting import md_table
-from src.splits import (
-    assert_no_test,
-    inner_time_split,
-    load_timeline,
-    pool_positions,
-    rolling_folds,
-)
+from src.research.version_test import blocks_report, choose, inner_data
+from src.splits import assert_no_test, load_timeline, pool_positions
 
 FOLDER = PARQUET / "recent"
 WINDOWS = (1_000, 10_000)
@@ -104,23 +97,12 @@ def with_differences(x: pd.DataFrame, ids: np.ndarray, version: str) -> pd.DataF
     return pd.concat([x if how == "add" else x.drop(columns=kept), d], axis=1)
 
 
-def inner_scores(k: int) -> dict:
+def inner_scores(k: int) -> dict[str, float]:
     """PR-AUC of S and every version on the last 15% of the training parts of fold ``k``."""
-    tl = load_timeline()
-    fold = rolling_folds(tl)[k]
-    assert_no_test(tl.split.to_numpy()[fold.train])
-    train_ids = tl.Id.to_numpy()[fold.train]
-    x, y, _ = load_training(train_ids, category_candidates(tl))
-    ids = load_ids(keep_part_sql(POOL_PCT, "n"), train_ids)
-    when = tl.set_index("Id").loc[ids]
-    early, late = inner_time_split(when.t_min.to_numpy(), when.t_max.to_numpy(), fold.delay)
-    weight = np.where(y[late] == 1, 1.0, 100 / POOL_PCT)
-    out = {"failures": int(y[late].sum())}
-    for name in ("S", *VERSIONS):
-        z = x if name == "S" else with_differences(x, ids, name)
-        p = fit(z.iloc[early].reset_index(drop=True), y[early]).predict(z.iloc[late])
-        out[name] = float(average_precision_score(y[late], p, sample_weight=weight))
-        print(f"fold {k + 1}, {name}: {out[name]:.4f}", flush=True)
+    d = inner_data(k)
+    out = {"S": d.score(d.x)}
+    out |= {n: d.score(with_differences(d.x, d.ids, n)) for n in VERSIONS}
+    print(f"fold {k + 1}: {out}", flush=True)
     return out
 
 
@@ -134,21 +116,9 @@ def block_scores(k: int, version: str) -> pd.DataFrame:
     return pd.DataFrame({"Id": ids, "fold": k + 1, "Response": d.y_eval, "p": p})
 
 
-def choose() -> None:
+def compare() -> None:
     with ProcessPoolExecutor(WORKERS) as pool:
-        folds = list(pool.map(inner_scores, range(4)))
-    mean = {n: float(np.mean([f[n] for f in folds])) for n in ("S", *VERSIONS)}
-    best = max(mean, key=mean.get)
-    inner = pd.DataFrame(
-        {
-            "version": n,
-            **{f"fold {i + 1}": f"{f[n]:.4f}" for i, f in enumerate(folds)},
-            "mean PR-AUC": f"{m:.4f}",
-            "against S": "" if n == "S" else f"{m - mean['S']:+.4f}",
-            "": "**highest**" if n == best else "",
-        }
-        for n, m in mean.items()
-    )
+        inner, best = choose(list(pool.map(inner_scores, range(4))))
     moves = pd.read_parquet(FOLDER / "moves.parquet").groupby("window").moves
     move = ", ".join(f"{q:.0%} ({w:,} parts)" for w, q in moves.median().items())
     text = [
@@ -162,8 +132,6 @@ def choose() -> None:
         "",
         "## Choosing, on the last 15% of each fold's training parts",
         "",
-        f"Failures in these parts: {', '.join(str(f['failures']) for f in folds)}.",
-        "",
         md_table(inner),
         "",
     ]
@@ -172,36 +140,7 @@ def choose() -> None:
     else:
         with ProcessPoolExecutor(WORKERS) as pool:
             df = pd.concat(pool.map(partial(block_scores, version=best), range(4)))
-        df = df.reset_index(drop=True)
-        old = pd.read_parquet(PARQUET / SCORES)
-        same_parts(df, old)
-        t = load_timeline().set_index("Id").t_min.loc[df.Id].to_numpy()
-        c = Comparison(df.assign(s=old.p.to_numpy()), {"S": "s", best: "p"}, t)
-        low, _ = c.parts_interval(best, "S")
-        blocks, recall = c.not_worse(best, "S"), c.recall3[best] - c.recall3["S"]
-        ok = [low > 0, blocks >= 3, recall >= 0]
-        checks = pd.DataFrame(
-            {
-                "condition": [
-                    "95% interval of the PR-AUC difference is above 0",
-                    "not worse in at least 3 of 4 blocks",
-                    "recall at 3% alerts does not fall",
-                ],
-                "found": [f"starts at {low:+.4f}", f"{blocks} of 4", f"{recall:+.4f}"],
-                "met": ["yes" if v else "**no**" for v in ok],
-            }
-        )
-        text += [
-            "## The chosen version on the four evaluation blocks",
-            "",
-            md_table(c.table()),
-            "",
-            md_table(pd.DataFrame([c.gap(best, "S")])),
-            "",
-            md_table(checks),
-            "",
-            f"**By the rule: {'the new version replaces S' if all(ok) else 'S stays'}.**",
-        ]
+        text += blocks_report(df.reset_index(drop=True), best)
     (RESULTS / "recent_normal.md").write_text("\n".join(text) + "\n", encoding="utf-8")
     print("\n".join(text[8:]))
 
@@ -209,7 +148,7 @@ def choose() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("what", choices=["differences", "choose"])
-    {"differences": differences, "choose": choose}[ap.parse_args().what]()
+    {"differences": differences, "choose": compare}[ap.parse_args().what]()
 
 
 if __name__ == "__main__":
