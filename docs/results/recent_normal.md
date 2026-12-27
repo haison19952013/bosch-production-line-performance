@@ -6,8 +6,6 @@ How much does the normal value move? Spread over time of the recent median, as a
 
 ## Choosing, on the last 15% of each fold's training parts
 
-Failures in these parts: 293, 766, 894, 351.
-
 | version | fold 1 | fold 2 | fold 3 | fold 4 | mean PR-AUC | against S |  |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S | 0.0163 | 0.0965 | 0.0787 | 0.0612 | 0.0632 |  |  |
