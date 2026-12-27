@@ -69,7 +69,7 @@ The answer has the model version, the rule, and one entry per part in the same o
 
 ```json
 {
-  "model": "model_s/20261226-023504",
+  "model": "part_failure_xgb/20261227-030411",
   "rule": "probability >= 1.96%, not shifted: no recent failure rate given",
   "parts": [{
     "id": 46591, "probability": 0.545, "alert": true,

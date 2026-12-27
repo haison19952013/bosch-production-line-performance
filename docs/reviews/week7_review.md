@@ -1,6 +1,6 @@
 # Week 7 review
 
-Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4 and 7.7 are done. Subtask 7.5, a detailed document comparing the XGBoost model and the NVIDIA model, is drafted but not finished, and 7.6, the new name for the XGBoost model, has not started, so week 7 is not closed yet.
+Use this to check week 7 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 7 in [plan.md](../plan.md). Subtasks 7.1 to 7.4, 7.6 and 7.7 are done. Subtask 7.5, a detailed document comparing the XGBoost model and the NVIDIA model, is drafted but not finished, so week 7 is not closed yet.
 
 **Note (24 Dec 2026):** week 8.1 changed the settings of the XGBoost model and its alert rule, and the reports linked below were run again. The numbers in this sheet describe the XGBoost model as it was in week 7, except those of 7.4, which was run on 26 Dec 2026 against the new XGBoost model. The reports of that time are in git at `20e3e80`.
 
@@ -27,6 +27,7 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 | 7.4 NVIDIA comparison | [plan and limits table](../foundation_model_plan.md), [result](../results/foundation_model.md), [more columns, time and memory](../results/foundation_model_columns.md), [stations](../results/foundation_model_stations.md) | Rule approved and committed before the run |
 | 7.5 Detailed comparison document | [model_comparison.md](../model_comparison.md), [model_overlap.md](../results/model_overlap.md) | **Draft.** Your review is missing |
 | 7.7 Three steps to improve the XGBoost model | [fewer columns](../results/fewer_columns.md), [recent normal value](../results/recent_normal.md), [failures the XGBoost model misses](../results/failure_groups.md), [forest scores](../results/forest_scores.md), [significant samples](../results/significant_samples.md) | Every rule committed before its run |
+| 7.6 New name | [config.json](../../config.json), [PROGRESS.md](../../PROGRESS.md) | Same predictions as before for all 1,183,748 Kaggle parts |
 | Toy demo with two correlated features | **Not done. Yours to do.** | Section 5 |
 | Interview answer | **Not done. Yours to do.** | Section 5 |
 
@@ -123,7 +124,7 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 - **Toy demo (the plan's practice item):** make a small dataset with two correlated features where only one drives the label. Compute gain, permutation and SHAP, and show where they disagree. Then drop one feature, refit and compare. Together with the station summary, this completes the plan's interpretation notebook.
 - **Interview, aloud, about 2 minutes:** "How do you determine feature importance, and what are its limits?" Suggested order: the three measures and what each one asks, one Bosch example where each misled, the refit check, stability over time, and importance is not cause.
 - **Plan materials:** the scikit-learn page on permutation importance and the SHAP introduction. Tick them in the sheet when read.
-- **Google Sheet:** mark 7.1 to 7.4 and 7.7, and add 7.5 and 7.6.
+- **Google Sheet:** mark 7.1 to 7.4, 7.6 and 7.7, and add 7.5.
 - **Review** the draft of 7.5.
 - **Decide:** the score with and without S38 (section 7).
 
@@ -151,7 +152,7 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 - **Workload:** the rule flags about 16 to 400 parts per batch of 14,200.
 - **Intervals** of 7.1 to 7.3 resample parts only. The time-block version exists since 7.4 (`time_block_interval`).
 - The alert rule depends on the assumed cost ratio of 1:50.
-- Our test split was not read in week 7. 7.4 is decided, so the one-shot final test (8.3) can follow after 7.5 and 7.6.
+- Our test split was not read in week 7. 7.4 is decided, so the one-shot final test (8.3) can follow after 7.5.
 
 ## 8. Rebuild from scratch
 
