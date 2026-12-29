@@ -91,7 +91,7 @@ Decision per family:
 - XGBoost settings are not tuned (week 8), so a family could look different with tuned depth.
 - The path family is one categorical with 545 levels; target encoding or embeddings were not tried.
 - The two high-failure common paths (45% to 48%) were not checked against the flagged route.
-- The deployment point is still undecided: the route flag and the path code are only known after the part has passed those stations.
+- The deployment point is still undecided: the route flag and the path code are only known after the part has passed those stations. Decided in week 6: the prediction is made at the final check, when all stations are known ([roadmap](../roadmap.md)).
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 5 starts on 7 Jan 2027 in the plan.
 
 ## 8. Rebuild from scratch

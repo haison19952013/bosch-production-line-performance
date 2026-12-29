@@ -68,7 +68,6 @@ Prevalence experiment (same model and signal): ROC-AUC 0.868 at every prevalence
 - The interview recording (section 5).
 - Plan materials not ticked yet: scikit-learn `precision_recall_curve`, `average_precision_score`, the precision-recall example, `DummyClassifier`, and the Scania IDA 2016 cost metric page.
 - No confidence intervals (week 8), no calibration (week 4), no purge gap at the split boundaries (week 6).
-- The week 2 merges are on local `main` and are not pushed.
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 2 starts on 17 Dec in the plan.
 
 ## 8. Rebuild from scratch

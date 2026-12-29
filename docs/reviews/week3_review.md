@@ -88,7 +88,6 @@ The route (train split first, then checked on valid; test not used):
 - Plan materials not ticked yet: the four XGBoost documentation pages.
 - Not tested: the categorical file, neighbour-in-time features (a leakage risk), other missing-value treatments for logistic regression, a purge gap at the split boundaries (week 6).
 - The route was found on train and confirmed on valid. Test has not been used for it, so its score is still untouched for this finding.
-- Everything is on local `main` and not pushed.
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 3 starts on 24 Dec in the plan.
 
 ## 8. Rebuild from scratch

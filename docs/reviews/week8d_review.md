@@ -47,11 +47,11 @@ The model did not change this week. It got everything around it that a model in 
 
 | Run | PR-AUC | Recall in the top 1% | MCC | Cost | PR-AUC per fold |
 |---|---|---|---|---|---|
-| S | 0.1116 | 0.215 | 0.213 | 80.8% | 0.146, 0.124, 0.096, 0.083 |
+| XGBoost model | 0.1116 | 0.215 | 0.213 | 80.8% | 0.146, 0.124, 0.096, 0.083 |
 | Trees of depth 6 | 0.1142 | 0.216 | 0.210 | 80.6% | 0.143, 0.130, 0.093, 0.079 |
 | 10% of the passes | 0.1056 | 0.213 | 0.216 | 80.9% | 0.140, 0.110, 0.097, 0.085 |
 
-The run of S gives the numbers known since week 8. The other two are examples for the list, not candidates: see question 9 below.
+The run of the XGBoost model gives the numbers known since week 8. The other two are examples for the list, not candidates: see question 9 below.
 
 ## 4. Be able to explain, without notes
 
@@ -63,10 +63,10 @@ The run of S gives the numbers known since week 8. The other two are examples fo
 6. **What do these checks miss?** A model that is only somewhat worse. The monitor can notice it once results are known.
 7. **What is the difference between the list of runs and the registry?** The list is the notebook of everything that was tried. The registry names the one model that is used.
 8. **What belongs to a run?** Settings, commit, whether files were uncommitted, results, and which model came out. Without the commit you cannot repeat it.
-9. **Depth 6 has a higher PR-AUC than S. Why not switch?** It is worse in three of the four folds, MCC falls, and cost is the same within 0.2 points. The gain comes from one fold. Choosing the best of many runs on the same folds also picks luck.
+9. **Depth 6 has a higher PR-AUC than the XGBoost model in use (depth 4). Why not switch?** It is worse in three of the four folds, MCC falls, and cost is the same within 0.2 points. The gain comes from one fold. Choosing the best of many runs on the same folds also picks luck.
 10. **Performance dropped after deployment. What do you do?** First check the data (new routes, strange numbers, unknown codes), then real against predicted failures, then roll back if the last change is the cause, or retrain if the factory changed.
 11. **Why do the usual drift limits not work here?** The product mix changes all the time: PSI above 0.25 holds for more than 100 columns in every normal batch.
-12. **How much does retraining help?** Most of the gain is one episode, the S24 burst. After it, about 3 points. It also needs results quickly.
+12. **How much does retraining help?** Most of the gain is one episode, the S24 burst. After it, about 3 points. It also needs results quickly. On the final test (week 8) it gained nothing.
 
 ## 5. To do and record (yours)
 
@@ -100,9 +100,9 @@ The run of S gives the numbers known since week 8. The other two are examples fo
 uv sync
 uv run pytest
 uv run python src/train.py                                         # saves a model and adds a run
-uv run python src/registry.py promote model_s/<version> --reason "first model"
+uv run python src/registry.py promote part_failure_xgb/<version> --reason "first model"
 uv run python src/api.py                                           # serves the model in use
-uv run python scripts/experiments/fold_run.py --name S             # 1 to 3 minutes
+uv run python scripts/experiments/fold_run.py --name "my run"      # 1 to 3 minutes
 uv run python src/runs.py                                          # the list of runs
 uv run python scripts/experiments/replay.py                        # about 17 minutes
 uv run python scripts/experiments/promotion_check.py               # needs the replay
@@ -113,4 +113,4 @@ uv run python scripts/experiments/monitoring_check.py              # about 4 min
 
 - You can answer section 4 aloud, and both interview answers are recorded.
 - You did one promotion and one rollback yourself.
-- The NVIDIA comparison (7.4) has a go or no-go. The final test is run once, so everything that could change the model comes before it.
+- The NVIDIA comparison (7.4) has a go or no-go. The final test is run once, so everything that could change the model comes before it. (Both done: no-go on 26 Dec, final test on 27 Dec 2026.)

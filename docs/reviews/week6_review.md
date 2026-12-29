@@ -94,7 +94,7 @@ Subtask 7.1 retested it with the final training settings: no gain (-0.0005), so 
 
 ## 7. Open items and caveats
 
-- The Kaggle files come from a provisional model. Week 8 regenerates them with the final settings.
+- The Kaggle files come from a provisional model. Week 8 made new ones with the final settings ([v3](../results/kaggle_submission_v3.md), [v4](../results/kaggle_submission_v4.md)).
 - The intervals resample parts and do not capture drift between periods. Read the per-block spread next to them.
 - The first look at `L3_S32_F3854` used train and valid labels, so only the 13-column result counts as an honest choice.
 - Why the record copies exist is not proven. A retest or rework log is the most likely reading.
@@ -115,7 +115,7 @@ uv run python scripts/experiments/kaggle_submission.py
 uv run pytest
 ```
 
-`src.build` needs the raw CSV files converted first (`--from-csv`).
+`src/build.py` needs the raw CSV files converted first (`--from-csv`).
 
 ## 9. Ready for week 7 if
 
