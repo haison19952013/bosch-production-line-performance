@@ -1,4 +1,6 @@
-"""Figures for the blog posts (weeks 1 and 3). Numbers come from PROGRESS.md and docs/results/.
+"""Figures for articles 1, 3 and 4 of the Bosch blog series.
+
+Numbers come from PROGRESS.md and docs/results/.
 
 Run: uv run python scripts/make_blog_figures.py [output_dir]
 
@@ -105,5 +107,35 @@ clean(ax)
 ax.set_title("Failure rate by route (training split)", loc="left", fontsize=12)
 fig.tight_layout()
 fig.savefig(OUT / "week3_route_failure_rate.png")
+plt.close(fig)
+
+# Figure 4 (article 4): PR-AUC against the share of passes kept, with and without failure weights.
+# Numbers from docs/results/imbalance_comparison.md (valid split, default XGBoost).
+fig, ax = plt.subplots(figsize=(7, 3.6), dpi=160)
+shares = ["3%", "5%", "10%", "30%", "100%"]
+no_weight = [0.0418, 0.0392, 0.0356, 0.0209, 0.0096]
+full_weight = [0.0408, 0.0361, 0.0273]  # run at 10%, 30% and 100% only
+ax.plot(range(5), no_weight, color=MUTED, lw=2, marker="s", ms=7, ls="--")
+ax.plot(range(2, 5), full_weight, color=BLUE, lw=2, marker="o", ms=8)
+ax.text(4.12, no_weight[-1], "No weight\n0.010", va="center", color=INK)
+ax.text(4.12, full_weight[-1], "Full weight\n0.027", va="center", color=INK)
+ax.text(2, full_weight[0] + 0.0022, "0.041", ha="center", color=INK)
+ax.text(0, no_weight[0] + 0.0022, "0.042", ha="center", color=INK)
+ax.axhline(0.0031, color=GRAY, lw=1)
+ax.text(-0.2, 0.0040, "random ranking (0.003)", color=MUTED, fontsize=9)
+ax.set_xticks(range(5), shares)
+ax.set_xlim(-0.25, 5.0)
+ax.set_ylim(0, 0.05)
+ax.set_yticks([0, 0.01, 0.02, 0.03, 0.04, 0.05])
+ax.tick_params(length=0, colors=MUTED)
+ax.grid(axis="y", color="#e6e9ee", lw=0.8)
+ax.set_axisbelow(True)
+for side in ("top", "right", "left"):
+    ax.spines[side].set_visible(False)
+ax.spines["bottom"].set_color(GRAY)
+ax.set_xlabel("Share of passing parts kept for training")
+ax.set_title("PR-AUC on validation, default XGBoost", loc="left", fontsize=12)
+fig.tight_layout()
+fig.savefig(OUT / "bosch4_passes_kept.png")
 plt.close(fig)
 print("wrote", OUT)
