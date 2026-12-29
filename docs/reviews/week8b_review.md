@@ -43,7 +43,7 @@ This week did not try to improve the model. It turned the XGBoost model (called 
 | Train the XGBoost model | about 45 to 65 s |
 | Score 1.18 million parts | about 20 s |
 
-**A saved model** is a folder `models/part_failure_xgb/<time>/`: three XGBoost files, `feature_spec.json`, `scoring.json` (probability correction and alert rule) and `metadata.json` (commit, settings, data checksums, library versions).
+**A saved model** is a folder `models/part_failure_xgb/<time>/`: three XGBoost files, `feature_spec.json`, `scoring.json` (probability correction and alert rule) and `metadata.json` (commit, settings, data checksums, library versions). Weeks 8c and 8d added `ranges.json` (value ranges, for warnings) and `reference.json` (what the monitor compares with).
 
 **A scores file** has one row per part: `Id`, `probability`, `alert_probability`, `alert`, `rule` and `model`.
 
@@ -78,7 +78,7 @@ This week did not try to improve the model. It turned the XGBoost model (called 
 
 ## 7. Open items and caveats
 
-- **Somebody must calculate the recent failure rate.** `trailing_failure_rate` does it from known labels, but `src/score.py` does not call it: you pass the rate with `--recent-rate`.
+- **Somebody must calculate the recent failure rate.** In week 8b you had to pass it with `--recent-rate`. Since 8d.2, `src/score.py --results <file>` calculates it from known results.
 - **The limit of 10,000 parts** is a judgement: the rule was tested on batches of about 14,200. The exact limit was not tested.
 - **No timestamp check.** The plan wanted `t_max` not before `t_min`. The XGBoost model uses no timestamps, so the scorer does not ask for them.
 - **The 702 raw columns** were chosen by fill rate on our train split, not again for each training period.
@@ -92,12 +92,12 @@ This week did not try to improve the model. It turned the XGBoost model (called 
 uv sync
 uv run python src/build.py                # skips files that exist
 uv run python src/manifest.py             # are these the data files we know?
-uv run python src/train.py                # about a minute; prints the model folder
+uv run python src/train.py --window train+valid   # the model of this week; about a minute; prints the folder
 uv run python src/score.py --model models/part_failure_xgb/<version> --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet --out data/scores/kaggle.parquet
 uv run pytest
 ```
 
-Add `--recent-rate 0.0058` (an example value) to the scorer to use the shifted alert rule. `src/build.py` needs the raw CSV files converted first (`--from-csv`).
+Without `--window`, training now uses all labelled parts (since 8.3b), and the model gives 6,466 alerts on the Kaggle parts instead of 6,505. Add `--recent-rate 0.0058` (an example value) to the scorer to use the shifted alert rule. `src/build.py` needs the raw CSV files converted first (`--from-csv`).
 
 ## 9. Ready for week 8c if
 

@@ -2,11 +2,13 @@
 
 Use this to check week 5 yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 5 in [plan.md](../plan.md). The project part is done; the DuckDB window-function drill, the interview answer and the plan materials are yours.
 
+**Later results (weeks 6 and 7):** on four time blocks, the 13 categorical columns helped (6.2) and so did the 702 raw columns once the tree settings were changed (7.1), so "the route and not much else" is no longer the full answer. Timing no longer hurt, but still did not pass the rule. See the [week 6](week6_review.md) and [week 7](week7_review.md) reviews.
+
 ## 1. The "done when" check
 
 The plan says: one command rebuilds the feature table, and the ablation table shows which feature families help.
 
-- **One command rebuilds the feature table:** done. `uv run python src/build.py` rebuilds every Parquet file in dependency order, now including `path_features` (`--list` shows the 8 steps). The model-ready table itself is assembled in memory by [src/research/extra_features.py](../../src/research/extra_features.py) and [feature_ablation.py](../../scripts/experiments/feature_ablation.py), not stored.
+- **One command rebuilds the feature table:** done. `uv run python src/build.py` rebuilds every Parquet file in dependency order, now including `path_features` (`--list` shows the steps: 8 at the time, 13 today). The model-ready table itself is assembled in memory by [src/research/extra_features.py](../../src/research/extra_features.py) and [feature_ablation.py](../../scripts/experiments/feature_ablation.py), not stored.
 - **Ablation table shows which families help:** done, with an honest answer: none beyond the route. Table: [feature_ablation.md](../results/feature_ablation.md).
 
 ## 2. Deliverables
@@ -45,7 +47,7 @@ Results (PR-AUC on valid, bootstrap on the average of the three seeds):
 | Add one to the route-only base (flag + counts, 0.0503)? | None improves it. Raw -0.0087, linetime -0.0025, path -0.0019, missing flags -0.0037 (intervals contain 0). Timing -0.0119, interval -0.0230 to -0.0035: it hurts. |
 | Which family is best alone? | counts 0.0483, then missing flags 0.0457, raw 0.0373, timing 0.0355, linetime 0.0279, flag 0.0278, path 0.0141. |
 | Recall at 1% alerts | 0.19 to 0.21 for nearly every set with counts or the flag; path alone 0.06. |
-| Seed spread | sd 0.001 to 0.005, as large as most differences. |
+| Seed spread | sd up to 0.005, as large as most differences. |
 
 Path features, descriptive (before any model): 7,927 distinct paths. Parts on rare paths fail more often (train 2.17% against 0.64%, valid 1.17% against 0.26%, test 0.91% against 0.35%). Two common train paths fail at 45% and 48% (157 and 195 parts), probably overlapping the flagged route. Coverage of the 545 common paths: 94.3% of train and valid parts, 90.1% of test parts.
 
@@ -66,7 +68,7 @@ Decision per family:
 3. **Why bucket rare paths inside train only?** The list of common paths is a fitted choice. If it were made on all data, valid and test would influence which paths exist. Rare and unseen paths share one level.
 4. **What does the ablation answer?** Both directions: does the full set lose when a family is removed, and does the route-only base gain when a family is added. Both are needed because families overlap (counts and flag, raw and missing flags).
 5. **Why average the three seeds before the bootstrap?** The bootstrap resamples parts, not seeds. Averaging the seeds' scores gives one score per part, which the paired bootstrap can resample. The average is a small ensemble, so its PR-AUC (0.0451 for the full set) is higher than the mean of single runs (0.0427); compare only within a table.
-6. **Why does adding timing hurt?** Not known. A guess is 105 mostly noisy columns give the trees more chances to split on noise with 728 valid failures; this was not tested. Do not claim a cause.
+6. **Why does adding timing hurt?** Not known. A guess is that 105 mostly noisy columns give the trees more chances to fit noise in the training parts; this was not tested. Do not claim a cause. With the later settings (week 7) timing no longer hurt.
 7. **Why are missing flags redundant for XGBoost?** It learns a default direction for missing values at every split, so it already sees "missing" as a signal. A logistic model needs the flag explicitly.
 8. **What would you say to "which feature family is best"?** Route counts and the flag; everything else is within noise on 728 valid failures, and one family (timing) is probably harmful.
 
@@ -89,7 +91,7 @@ Decision per family:
 - Valid only, 728 failures, one split. Test was deliberately not used; it has already been read twice.
 - The bootstrap does not capture drift between periods.
 - XGBoost settings are not tuned (week 8), so a family could look different with tuned depth.
-- The path family is one categorical with 545 levels; target encoding or embeddings were not tried.
+- The path family is one categorical with 545 levels; target encoding was tried in weeks 6 and 7 (no lasting gain), embeddings were not.
 - The two high-failure common paths (45% to 48%) were not checked against the flagged route.
 - The deployment point is still undecided: the route flag and the path code are only known after the part has passed those stations. Decided in week 6: the prediction is made at the final check, when all stations are known ([roadmap](../roadmap.md)).
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 5 starts on 7 Jan 2027 in the plan.

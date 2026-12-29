@@ -35,7 +35,7 @@ Do the toy demo in section 5 before you read questions 6 to 8 in section 4, beca
 
 ## 3. Key numbers
 
-**The XGBoost model now** has 767 columns: the route flag, the route counts, 13 categorical columns and 702 raw numeric columns. It uses 10% of the passes and all failures, 200 trees, learning rate 0.05 and depth 3, and averages three seeds.
+**The XGBoost model at the end of week 7** has 767 columns: the route flag, the route counts, 13 categorical columns and 702 raw numeric columns. It uses 10% of the passes and all failures, 200 trees, learning rate 0.05 and depth 3, and averages three seeds.
 
 On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%):
 
@@ -43,9 +43,9 @@ On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%):
 |---|---|---|---|---|
 | The XGBoost model after week 6 | 0.0608 | 0.162 | 0.188 | 87.1% |
 | The XGBoost model with the new training setting | 0.0789 | 0.182 | 0.209 | 84.2% |
-| The XGBoost model with the raw columns back (**current**) | 0.0880 | 0.211 | 0.236 | 81.1% |
+| The XGBoost model with the raw columns back (**end of week 7**) | 0.0880 | 0.211 | 0.236 | 81.1% |
 
-PR-AUC of the current XGBoost model per block: 0.1146, 0.0917, 0.0918 and 0.0789.
+PR-AUC of that XGBoost model per block: 0.1146, 0.0917, 0.0918 and 0.0789.
 
 | Decision (7.1) | Result |
 |---|---|
@@ -101,17 +101,17 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 
 ## 4. Be able to explain, without notes
 
-1. **Why did fewer, smaller trees help?** The default setting fits the few, heavily weighted failures too closely. 200 shallow trees with a low learning rate raised PR-AUC from 0.063 to 0.079 on the same columns. (The overfitting reading is likely, not tested.)
+1. **Why did more, but shallower and slower trees help?** The default (100 trees of depth 6, learning rate 0.3) fits the few, heavily weighted failures too closely. 200 trees of depth 3 with learning rate 0.05 raised PR-AUC from 0.063 to 0.079 on the same columns. (The overfitting reading is likely, not tested.)
 2. **Why do the raw columns help now, when week 6 dropped them?** They were judged under the poor default setting. A feature test is only as good as the training setting behind it.
 3. **Where does 1.96% come from?** A false alarm costs 10 and a missed failure 500, so flagging pays off from 10/(10 + 500). It needs calibrated probabilities, which is why the odds are corrected after downsampling.
 4. **Why not simply flag the top 3%?** A fixed budget keeps inspecting when failures become rare. In block 3 it saved almost nothing (97.6%).
-5. **Why did following the recent failure rate not help?** Labels arrive late, so the rate lags behind the real one.
+5. **Why did following the recent failure rate not help?** Labels arrive late, so the rate lags behind the real one. **Changed in week 8.1:** with the new model settings, the rule that follows the recent rate won, and it is the rule in use.
 6. **How can gain mislead?** It is measured on the training data and counts how useful a split looked there. `L3_S32_F3850` looked 2nd best but changes nothing on later parts.
 7. **How can SHAP mislead?** Average SHAP rewards columns that move every score a little. S29 and S30 lead by SHAP, yet shuffling both costs nothing. It also hides S38, which matters a lot for few parts.
 8. **How can permutation mislead?** Shuffling the route flag costs 0.037, but refitting without it costs nothing: other columns hold the same information. Permutation asks what this fitted model uses, not what is needed.
 9. **Is the instability only noise?** No. Two folds share fewer top-20 columns than two seeds of one fold (6.3 against 11.6 by permutation), so part of it comes from time.
 10. **Is S38 a sign of a good part?** No. Its records are nearly all second records, and 145 of the 169 first records with a known result had failed. It looks like rework or a retest, which is not proven.
-11. **Is the model good?** Better, still limited. It finds 1 failure in 5 and saves 19% of the cost of flagging nothing. Thresholds are within 1 point of the best possible in hindsight, so only a better ranking can improve it.
+11. **Is the model good?** Better, still limited. It finds 1 failure in 5 and saves 19% of the cost of flagging nothing. Thresholds are within 1 point of the best possible in hindsight, so only a better ranking can improve it. **Final test, week 8:** 1 failure in 9 and 9% of the cost.
 12. **How can Kumo predict without being trained on our data?** It was trained once, on made-up tables. At prediction time it reads 60,000 of our parts with their results (the context) and compares new parts with them. No weights change.
 13. **Its PR-AUC is higher. Why a no-go?** The gain comes from two blocks and turns into a loss in the other two. If whole periods are resampled the interval contains 0. It catches no more failures at 3% alerts and saves no cost.
 14. **Why average eight draws?** Each draw sees all failures but only 7% to 16% of the passes. Single draws range from 0.074 to 0.116; the average reaches 0.118.
@@ -126,7 +126,6 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 - **Plan materials:** the scikit-learn page on permutation importance and the SHAP introduction. Tick them in the sheet when read.
 - **Google Sheet:** mark 7.1 to 7.4, 7.6 and 7.7, and add 7.5.
 - **Review** the draft of 7.5.
-- **Decide:** the score with and without S38 (section 7).
 
 ## 6. Things that went wrong or surprised us
 
@@ -137,7 +136,6 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 - The first importance run took 9 minutes. The final one takes about 6, with the same numbers and more analyses.
 - Kumo's one draw in block 3 scored 0.017. It was not a bug: it kept flagging parts from S24 after the burst of failures there had ended.
 - NVIDIA's preparation rotates three ways of scaling numbers over the members of an ensemble. With one member per draw it would always have used the first; this was found and fixed before any score was seen.
-
 - Kumo scored 0.276 on Kaggle (private MCC) against 0.248 for the XGBoost model, but 62% of the parts that only Kumo flags have a copy that failed in the training data. The gain comes largely from copies, not from better prediction.
 
 ## 7. Open items and caveats
@@ -145,9 +143,9 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 - **7.4** tested one setting of the large model. The columns were ranked by XGBoost, which favours XGBoost. Kumo Relational was not tried.
 - **Fewer columns:** XGBoost with the 100 best columns per fold is slightly better than the XGBoost model (+0.0032, 4 of 4 blocks) at about the same cost. It was seen in a side comparison, not chosen by a rule.
 - **Significant samples (7.7, step 3):** hard passes were compared with random ones only on the last 15% of the training parts, never on the four blocks. The XGBoost model got its 33 passes per failure from those blocks (week 8.1), so they favour the XGBoost model.
-- **S38 (decided and done in week 8):** part of the gain (0.0134 PR-AUC) comes from recognizing repeat records, so the final test was also run without its four columns. The difference was too small to prove anything (PR-AUC 0.0278 against 0.0301, cost 90.9% for both).
+- **S38 (decided and done in week 8):** part of the gain (0.0134 PR-AUC) comes from recognizing repeat records, so the final test was also run without its four columns. The cost did not change. PR-AUC fell from 0.0301 to 0.0278 for the model trained once (interval contains 0) and from 0.0313 to 0.0258 for the one retrained at every batch (interval -0.0101 to -0.0016, so a real loss there).
 - **Raw column list:** it was chosen by fill rate, without labels, on a window that overlaps blocks 1 and 2 and part of block 3. The effect is probably small, but was not measured.
-- **Depth 3** was the shallowest depth tested. Shallower trees are a candidate for 8.1.
+- **Depth 3** was the shallowest depth tested. Week 8.1 searched depths 1 to 6 and chose 4.
 - **Probabilities of flagged parts are too low:** 5% to 10% predicted, 15% to 38% observed. Show them as a rank.
 - **Workload:** the rule flags about 16 to 400 parts per batch of 14,200.
 - **Intervals** of 7.1 to 7.3 resample parts only. The time-block version exists since 7.4 (`time_block_interval`).
@@ -174,8 +172,17 @@ uv run --script scripts/experiments/kumo_score.py online --size large           
 uv run python scripts/experiments/kumo_report.py --size large --draws 8
 uv run python scripts/experiments/kumo_columns.py
 uv run python scripts/experiments/kumo_stations.py prepare         # then kumo_score.py stations, then report
+uv run python scripts/experiments/kumo_submission.py prepare       # Kaggle file; its docstring lists the next two steps
+uv run python scripts/experiments/model_overlap.py                 # 7.5, under a minute
+uv run python scripts/experiments/fewer_columns.py                 # 7.7, about 6 minutes
+uv run python scripts/experiments/recent_normal.py differences     # 7.7, once; then again with choose
+uv run python scripts/experiments/failure_groups.py                # 7.7, about 1 minute
+uv run python scripts/experiments/forest_scores.py                 # 7.7, about 8 minutes
+uv run python scripts/experiments/significant_samples.py           # 7.7, about 40 minutes
 uv run pytest
 ```
+
+`operating_point.py` and `importance_stability.py` now use the settings of week 8, so they give the week 8 numbers. The week 7 reports are in git at `20e3e80`.
 
 The first run of `kumo_score.py` downloads about 3 GB into the caches of uv and Hugging Face.
 

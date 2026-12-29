@@ -8,7 +8,7 @@ The model did not change this week. It got everything around it that a model in 
 
 | The plan says | Status |
 |---|---|
-| The replay report shows drift per window and the cumulative cost of three policies | Done with seven policies. Cost is per policy and per batch; drift is reported in the monitoring check |
+| The replay report shows drift per window and the cumulative cost of three policies | Mostly, with seven policies. The report gives the total cost per policy and the failures caught per batch, not a running total of the cost. Drift is reported in the monitoring check |
 | The detectors fire on injected drift | Partly. The loss of S33, a wrong unit and a changed code format are always found. The loss of S24 and a moderate shift in one column are not |
 
 ## 2. Deliverables
@@ -72,7 +72,7 @@ The run of the XGBoost model gives the numbers known since week 8. The other two
 
 - **Look at the runs:** `uv run python src/runs.py`, open `http://127.0.0.1:5000`, choose "rolling folds", mark the three runs and press Compare.
 - **Add one run of your own:** `uv run python scripts/experiments/fold_run.py --name "my run" --set xgboost.learning_rate=0.02`. Say beforehand what you expect.
-- **Practise a rollback:** train, promote, restart the service, look at `/health`, roll back, restart, look again.
+- **Practise a rollback:** train, promote (with `--parts`, see section 8), restart the service, look at `/health`, roll back, restart, look again.
 - **Interview, aloud, about 2 minutes each:** "How do you decide to ship a new model, and how do you roll back?" and "Performance dropped after deployment. What do you do?"
 - **Google Sheet:** mark 8d.1 to 8d.3 as done and remove 8d.4.
 
@@ -100,14 +100,16 @@ The run of the XGBoost model gives the numbers known since week 8. The other two
 uv sync
 uv run pytest
 uv run python src/train.py                                         # saves a model and adds a run
-uv run python src/registry.py promote part_failure_xgb/<version> --reason "first model"
-uv run python src/api.py                                           # serves the model in use
+uv run python src/registry.py promote part_failure_xgb/<version> --reason "new model" --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet
+uv run python src/api.py                                           # serves the model in use; keeps running, so use a second terminal
 uv run python scripts/experiments/fold_run.py --name "my run"      # 1 to 3 minutes
-uv run python src/runs.py                                          # the list of runs
+uv run python src/runs.py                                          # the list of runs; also keeps running
 uv run python scripts/experiments/replay.py                        # about 17 minutes
 uv run python scripts/experiments/promotion_check.py               # needs the replay
 uv run python scripts/experiments/monitoring_check.py              # about 4 minutes
 ```
+
+`--parts` compares the new model with the one in use. Only the very first promotion works without it.
 
 ## 9. Ready for the final test (week 8) if
 

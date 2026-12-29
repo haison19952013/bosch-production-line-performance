@@ -6,7 +6,7 @@ Use this to check week 1 yourself: what exists, what the numbers are, what you s
 
 > The training set has **1,183,747 parts**, **6,879 failures (0.581%)**, and **18.9% of numeric cells are non-null**.
 
-The leakage list needs at least 5 items. It has 10.
+The leakage list needs at least 5 items. It had 10 at the end of week 1; week 6 added risk 11 (record copies).
 
 ## 2. Deliverables
 
@@ -34,7 +34,7 @@ Also written: [data_description.md](../data/data_description.md) (challenge and 
 | Numeric columns under 1% filled | 227 of 968 | profile |
 | Categorical columns completely empty | 163 of 2,140 | dictionary |
 | Parts with no numeric and no timestamp | 582 (0.05%) | check_date |
-| Median time on the line | 3.70 timestamp units | check_date |
+| Median time on the line, all parts | 3.70 timestamp units (4.49 for train and valid only, the number used from week 6 on) | check_date |
 | Working dataset | 124,213 rows: 6,879 failures + 117,334 passes (9.97%); failure rate 5.54% | make_sample |
 | Accuracy of predicting "pass" for all | about 99.4% | 1 - 0.581% |
 
@@ -47,7 +47,7 @@ Also written: [data_description.md](../data/data_description.md) (challenge and 
 5. **How was the working dataset built and what is it good for?** Keep every failure and a passed part if `hash(Id + 20261210) % 100 < 10`. It is for fast iteration only. Its failure rate is 5.54%, so probabilities are inflated and scores on it are not valid. Scores come from the full unsampled holdout.
 6. **Why does `Id` matter?** `Id` is not in production order (Spearman 0.002 with the first timestamp). Do not use it as a feature or split by it. Define time from timestamps.
 7. **Give 4 leakage risks and a guard for each.** Columns chosen on all the data (select inside train); sampling before the split (score on the full holdout); time mixed across the split (time-ordered split); preprocessing fitted on all data (fit on train only). Also: features from neighbouring parts, station features that exist because of the failure, threshold and hyperparameters tuned on test.
-8. **Why DuckDB and Parquet?** The CSV is 2 to 3 GB and about 9 GB as floats in pandas. DuckDB streams it, and Parquet with zstd made the files 5 to 10 times smaller and reads only the needed columns.
+8. **Why DuckDB and Parquet?** The CSV is 2 to 3 GB and about 9 GB as floats in pandas. DuckDB streams it, and Parquet with zstd made the files about 10 times (numeric) and 3.5 times (date) smaller and reads only the needed columns.
 
 ## 5. Interview prompt to record
 
@@ -63,14 +63,14 @@ Worth knowing so you do not repeat them:
 
 - The NYC blog says about 5% of numeric, 1% of categorical and 7% of date cells are populated. The data says 18.9%, 2.7% and 17.8%.
 - The arXiv paper says 1,184,687 training parts. The file has 1,183,747.
-- Sources give 51 or 52 stations and between about 4,700 and 7,150 routes. We found 52 stations in the date file. Routes are not counted yet.
+- Sources give 51 or 52 stations and between about 4,700 and 7,150 routes. We found 52 stations in the date file. Week 5 counted 7,927 distinct routes in the date file.
 - The pairing rule `D(n)` = time of `F(n-1)` has 32 exceptions.
 
 ## 7. Open items and caveats
 
 - The interview recording (section 5).
 - Plan materials not ticked yet: scikit-learn precision/recall and `matthews_corrcoef` docs, the Kaggle data page (read through your pasted text), the arXiv paper and the NYC blog (summarised, not read in full), the Scania fallback (not needed).
-- Not yet checked: number of distinct routes; station 32 and 31 failure rates from the paper; failure rate by line (sources disagree). These need label-using analysis, so do them on the training split only.
+- Not checked in week 1: the number of distinct routes (done in week 5) and the failure rates of stations 32 and 31 (done in week 3, training split only: 5.94% and 0.27%, [route_analysis.md](../results/route_analysis.md)). The failure rate by line, where sources disagree, is still open.
 - No `src` code or tests yet beyond [my_dirs.py](../../src/my_dirs.py). Tests start when feature code exists.
 - Time logged in the Google Sheet is yours to update. This repo does not track hours.
 
