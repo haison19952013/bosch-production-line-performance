@@ -90,7 +90,7 @@ The times were measured on this PC with one client, 100 requests each, and inclu
 uv sync
 uv run pytest                                                   # includes the whole path on made-up data
 uv run python src/train.py                                      # needs the real data files
-uv run python src/api.py --model models/model_s/<version>       # then open http://127.0.0.1:8000/docs
+uv run python src/api.py --model models/part_failure_xgb/<version>   # then open http://127.0.0.1:8000/docs
 ```
 
 To play with made-up data, follow the commands at the top of [src/synthetic.py](../../src/synthetic.py).
@@ -99,4 +99,4 @@ To play with made-up data, follow the commands at the top of [src/synthetic.py](
 
 - You can answer section 4 aloud, and both interview answers are recorded.
 - You sent one good and one bad request to the service yourself.
-- You decided how much of 8d to do. Suggested order: monitoring (8d.2), the replay of retraining over time (8d.3), then tracking and registry (8d.1). Model N in the service (8d.4) was removed from the plan.
+- You decided how much of 8d to do. Suggested order: monitoring (8d.2), the replay of retraining over time (8d.3), then tracking and registry (8d.1). The neighbour model in the service (8d.4) was removed from the plan.

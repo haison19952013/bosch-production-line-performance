@@ -145,14 +145,14 @@ Decision: **the XGBoost model is unchanged**. No version passed the rule.
 - **7.4** tested one setting of the large model. The columns were ranked by XGBoost, which favours XGBoost. Kumo Relational was not tried.
 - **Fewer columns:** XGBoost with the 100 best columns per fold is slightly better than the XGBoost model (+0.0032, 4 of 4 blocks) at about the same cost. It was seen in a side comparison, not chosen by a rule.
 - **Significant samples (7.7, step 3):** hard passes were compared with random ones only on the last 15% of the training parts, never on the four blocks. The XGBoost model got its 33 passes per failure from those blocks (week 8.1), so they favour the XGBoost model.
-- **S38 (proposal, your decision):** report the final week 8 score with and without its four columns, because part of the gain (0.0134 PR-AUC) comes from recognizing repeat records.
+- **S38 (decided and done in week 8):** part of the gain (0.0134 PR-AUC) comes from recognizing repeat records, so the final test was also run without its four columns. The difference was too small to prove anything (PR-AUC 0.0278 against 0.0301, cost 90.9% for both).
 - **Raw column list:** it was chosen by fill rate, without labels, on a window that overlaps blocks 1 and 2 and part of block 3. The effect is probably small, but was not measured.
 - **Depth 3** was the shallowest depth tested. Shallower trees are a candidate for 8.1.
 - **Probabilities of flagged parts are too low:** 5% to 10% predicted, 15% to 38% observed. Show them as a rank.
 - **Workload:** the rule flags about 16 to 400 parts per batch of 14,200.
 - **Intervals** of 7.1 to 7.3 resample parts only. The time-block version exists since 7.4 (`time_block_interval`).
 - The alert rule depends on the assumed cost ratio of 1:50.
-- Our test split was not read in week 7. 7.4 is decided, so the one-shot final test (8.3) can follow after 7.5.
+- Our test split was not read in week 7. The final test (8.3) was run once on 27 Dec 2026, see the [week 8 review](week8_review.md).
 
 ## 8. Rebuild from scratch
 
@@ -179,7 +179,7 @@ uv run pytest
 
 The first run of `kumo_score.py` downloads about 3 GB into the caches of uv and Hugging Face.
 
-`src.build` needs the raw CSV files converted first (`--from-csv`).
+`src/build.py` needs the raw CSV files converted first (`--from-csv`).
 
 ## 9. Ready for week 8 if
 

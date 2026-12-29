@@ -2,7 +2,7 @@
 
 Use this to check week 8b yourself: what exists, what the numbers are, what you should be able to explain without notes, and what is still open. Plan reference: week 8b in [plan.md](../plan.md). All three subtasks are done.
 
-This week did not try to improve the model. It turned the working model S from experiment scripts into something you can train, save and run. So most "key numbers" here are checks that nothing changed.
+This week did not try to improve the model. It turned the XGBoost model (called S at the time) from experiment scripts into something you can train, save and run. So most "key numbers" here are checks that nothing changed.
 
 ## 1. The "done when" check
 
@@ -40,10 +40,10 @@ This week did not try to improve the model. It turned the working model S from e
 
 | Speed on this machine | |
 |---|---|
-| Train S | about 45 to 65 s |
+| Train the XGBoost model | about 45 to 65 s |
 | Score 1.18 million parts | about 20 s |
 
-**A saved model** is a folder `models/model_s/<time>/`: three XGBoost files, `feature_spec.json`, `scoring.json` (probability correction and alert rule) and `metadata.json` (commit, settings, data checksums, library versions).
+**A saved model** is a folder `models/part_failure_xgb/<time>/`: three XGBoost files, `feature_spec.json`, `scoring.json` (probability correction and alert rule) and `metadata.json` (commit, settings, data checksums, library versions).
 
 **A scores file** has one row per part: `Id`, `probability`, `alert_probability`, `alert`, `rule` and `model`.
 
@@ -78,9 +78,9 @@ This week did not try to improve the model. It turned the working model S from e
 
 ## 7. Open items and caveats
 
-- **Somebody must calculate the recent failure rate.** `trailing_failure_rate` does it from known labels, but no command runs it yet. This belongs to the monitoring step (8d).
+- **Somebody must calculate the recent failure rate.** `trailing_failure_rate` does it from known labels, but `src/score.py` does not call it: you pass the rate with `--recent-rate`.
 - **The limit of 10,000 parts** is a judgement: the rule was tested on batches of about 14,200. The exact limit was not tested.
-- **No timestamp check.** The plan wanted `t_max` not before `t_min`. S uses no timestamps, so the scorer does not ask for them.
+- **No timestamp check.** The plan wanted `t_max` not before `t_min`. The XGBoost model uses no timestamps, so the scorer does not ask for them.
 - **The 702 raw columns** were chosen by fill rate on our train split, not again for each training period.
 - **The old experiment scripts were not rerun** after the refactor. Their imports are checked and the moved code is identical.
 - **You choose the model folder by hand.** Since 8d.1, `src/registry.py` names the model in use.
@@ -93,7 +93,7 @@ uv sync
 uv run python src/build.py                # skips files that exist
 uv run python src/manifest.py             # are these the data files we know?
 uv run python src/train.py                # about a minute; prints the model folder
-uv run python src/score.py --model models/model_s/<version> --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet --out data/scores/kaggle.parquet
+uv run python src/score.py --model models/part_failure_xgb/<version> --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet --out data/scores/kaggle.parquet
 uv run pytest
 ```
 

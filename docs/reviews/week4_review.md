@@ -93,7 +93,7 @@ Bootstrap, 500 paired resamples: valid PR-AUC for logistic on counts, XGBoost on
 - The MCC column in the imbalance table uses the best threshold on valid itself, so it is an upper bound, not an honest estimate. The honest thresholds and test numbers are in the thresholds table.
 - The thresholds table has one run, no intervals, 964 test failures. The model chosen here is not tuned.
 - Costs of 10 and 500 are borrowed from the Scania challenge.
-- The deployment point (when in the process a prediction would be made) is not decided. The route flag is only usable after the part has passed `L3_S32`; see the leakage note in [PROGRESS.md](../../PROGRESS.md).
+- The deployment point (when in the process a prediction would be made) is not decided. The route flag is only usable after the part has passed `L3_S32`; see the leakage note in [PROGRESS.md](../../PROGRESS.md). Decided in week 6: the prediction is made at the final check, when all stations are known ([roadmap](../roadmap.md)).
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 4 starts on 31 Dec in the plan.
 
 ## 8. Rebuild from scratch
