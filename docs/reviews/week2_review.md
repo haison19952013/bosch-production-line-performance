@@ -37,12 +37,12 @@ Test results, all models on the same 236,616 unsampled parts (prevalence 0.407%)
 
 Confusion matrix on test at the valid-chosen MCC threshold: logistic 73 TP, 742 FP, 891 FN; XGBoost 67 TP, 972 FP, 897 FN.
 
-Prevalence experiment (same model and signal): ROC-AUC 0.868 at every prevalence; PR-AUC 0.867 (50%) to 0.092 (0.6%); MCC 0.57 to 0.15; at 0.6% prevalence accuracy at the MCC-best threshold is 0.991, below the 0.994 of predicting all passes.
+Prevalence experiment (same model and signal): ROC-AUC 0.865 to 0.869 at every prevalence; PR-AUC 0.867 (50%) to 0.092 (0.6%); MCC 0.57 to 0.15; at 0.6% prevalence accuracy at the MCC-best threshold is 0.991, below the 0.994 of predicting all passes.
 
 ## 4. Be able to explain, without notes
 
 1. **Why is accuracy a bad metric here?** Predicting "pass" for every part is right about 99.4% of the time and catches no failure. In the experiment, at 0.6% prevalence, the best-MCC threshold has accuracy 0.991, lower than that all-pass figure.
-2. **When is ROC-AUC misleading?** When negatives dominate. It stayed at 0.868 from 50% to 0.6% prevalence while PR-AUC and MCC collapsed. It counts false alarms as a share of the huge number of passes, so it hides how many false alarms inspectors would see.
+2. **When is ROC-AUC misleading?** When negatives dominate. It stayed at about 0.87 from 50% to 0.6% prevalence while PR-AUC and MCC collapsed. It counts false alarms as a share of the huge number of passes, so it hides how many false alarms inspectors would see.
 3. **What is prevalence, and what does PR-AUC 0.0166 mean?** Prevalence is the share of failures (0.407% on test). A random scorer gets a PR-AUC about equal to it, here 0.0041. So 0.0166 is about 4 times better than random, even though the number looks tiny.
 4. **What question does each headline metric answer?** PR-AUC: as we work down the ranked list to catch more failures, how many flagged parts are real failures. MCC: how good is the yes or no decision at one threshold, using all four confusion cells. Recall at an alert rate: if we can inspect only 1% or 5% of parts, how many failures do we catch. Cost: is flagging cheaper than not flagging.
 5. **Why choose the threshold on valid and report on test?** A threshold picked on the data you report on is tuned to it, so the score is optimistic. Valid chooses, test reports once.
@@ -50,7 +50,7 @@ Prevalence experiment (same model and signal): ROC-AUC 0.868 at every prevalence
 7. **Why are the models not scored on the 10% sample?** It keeps all failures and 10% of passes, so its failure rate is 5.54%. Precision and PR-AUC on it are far too high, and probabilities are inflated. Score only on the full unsampled holdout.
 8. **Why a time-ordered split by first timestamp, not `Id` or random?** `Id` is not in production order. Parts made close together share batches and tool states, so a random split lets the model recognise a period. Earlier parts train, later parts test.
 9. **What do the costs of 10 and 500 assume?** A missed failure is 50 times as costly as a false alarm. Bosch publishes no costs, so this is borrowed from the Scania challenge. A different ratio can change which model looks cheapest.
-10. **Why can you not say logistic beats XGBoost?** One run, no intervals, 964 test failures, different feature sets, and a 0.0046 gap in PR-AUC that noise on that few positives could produce. Intervals come in week 8.
+10. **Why can you not say logistic beats XGBoost?** One run, no intervals, 964 test failures, different feature sets, and the order flips: on valid XGBoost is ahead (0.0437 against 0.0401). Week 4 added intervals: on test the gap is larger than noise (XGBoost minus logistic -0.0081 to -0.0015), on valid it is not. So logistic was better on that period, not in general.
 
 ## 5. Interview prompt to record
 
@@ -67,7 +67,7 @@ Prevalence experiment (same model and signal): ROC-AUC 0.868 at every prevalence
 
 - The interview recording (section 5).
 - Plan materials not ticked yet: scikit-learn `precision_recall_curve`, `average_precision_score`, the precision-recall example, `DummyClassifier`, and the Scania IDA 2016 cost metric page.
-- No confidence intervals (week 8), no calibration (week 4), no purge gap at the split boundaries (week 6).
+- No confidence intervals (first ones in week 4), no calibration (week 4), no purge gap at the split boundaries (week 6).
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 2 starts on 17 Dec in the plan.
 
 ## 8. Rebuild from scratch

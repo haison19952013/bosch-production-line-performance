@@ -9,7 +9,7 @@ Do the [leakage lab](../../exercises/leakage/README.md) before you read sections
 | The plan says | Status |
 |---|---|
 | The same model under at least three split schemes, difference quantified | Done with four: random, stratified, single cut, rolling |
-| Selection-leakage inflation measured | Done. None at full scale, visible with 200 failures |
+| Selection-leakage inflation measured | Done. None at full scale; with 200 failures the pooled score rises, driven by one block |
 | The `Id`-neighbour model inflates far more under a random split, or the report says it did not | It does: 1.67x against 1.23x for the working model |
 | The submission file passes the format check | Done. All three files have 1,183,748 rows, the same Ids as the sample file, and only 0 and 1 |
 | A baseline table on the folds, categorical columns kept or dropped by the keep rule | Done. 13 columns kept |
@@ -30,7 +30,7 @@ Do the [leakage lab](../../exercises/leakage/README.md) before you read sections
 
 ## 3. Key numbers
 
-Models: **S** is the working model (route flag, 51 route counts, 13 categorical columns). **N** is S plus the `Id`-neighbour features, a benchmark that must never be used in production.
+Models: **S** is the working model of that week (route flag, 51 route counts, 13 categorical columns; the 702 raw columns came back in week 7, and today it is called the XGBoost model). **N** is S plus the `Id`-neighbour features, a benchmark that must never be used in production.
 
 On the rolling folds (567,917 parts, 3,500 failures, prevalence 0.616%):
 
@@ -66,11 +66,11 @@ Subtask 7.1 retested it with the final training settings: no gain (-0.0005), so 
 ## 4. Be able to explain, without notes
 
 1. **Why rolling folds and not one time cut?** The failure rate and the score change over time. S scores between 0.047 and 0.101 depending on the block, so one cut can mislead by a factor of two.
-2. **What is the purge?** A training part counts only if its last timestamp is earlier than the block start minus 4.49, the median time on the line. Otherwise its label would not exist yet when the block starts.
+2. **What is the purge?** A training part counts only if its last timestamp is earlier than the block start minus 4.49, the median time on the line of the train and valid parts (3.70 over all parts). Otherwise its label would not exist yet when the block starts.
 3. **Why does a random split overstate N more than S?** N uses record copies. A random split puts copies of one record on both sides.
 4. **Why is the single-cut lift of 22.9 not a better model?** Lift divides by prevalence, and the valid split has half the prevalence of the other schemes. Recall and MCC are close to the other schemes.
 5. **How do you know the `Id` signal is a leak?** The pairs share 99.7% of their numeric values, against 38% for controls. In 37% to 62% of the pairs, the later record has timestamps after the earlier part's last one, so it cannot exist at scoring time. Shuffling the Ids inside each start time removes the gain.
-6. **Why did selection leakage not show on Bosch at first?** Thousands of failures and only 702 candidate columns leave little room for luck. With 200 failures it appeared.
+6. **Why did selection leakage not show on Bosch at first?** The likely reason: thousands of failures and only 702 candidate columns leave little room for luck. With 200 failures the leaky choice scored higher (0.0118 against 0.0088), but only in 2 of 4 blocks and mostly because of one. So it is a sign of the effect, not proof.
 7. **Why did importance not reveal the leaked encoding?** It took only 3% to 4% of the gain while raising PR-AUC by 62%. One dominant feature is a sign to look for, not a reliable test.
 8. **Why is leave-one-out encoding a trap?** For parts on the same route, the value is lower exactly when the part's own label is 1. The model learns that in reverse. Use out-of-fold encoding.
 9. **Why did Kaggle match the random split?** Kaggle's test parts are mixed in time with the training parts. A plant scores future parts, so the rolling folds are the guide for production.

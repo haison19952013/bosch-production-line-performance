@@ -52,21 +52,21 @@ The route (train split first, then checked on valid; test not used):
 
 - The flagged route holds 14.8% of train failures and 19.2% of valid failures.
 - Valid PR-AUC: random 0.0031, flag alone 0.0278, logistic on counts 0.0401, XGBoost on counts + timing 0.0328.
-- Outside the flagged route the models score 0.0027 to 0.0028 on valid, against a prevalence of 0.0025: random.
+- Outside the flagged route the models on counts and timing score 0.0027 to 0.0028 on valid, against a prevalence of 0.0025: random. XGBoost on the 968 raw columns scores 0.0076, about 3 times random: weak, but not nothing.
 - XGBoost gain share: `cnt_L3_S33` 60%, `off_L3_S32` 8%, nothing else above 2%.
 
 ## 4. Be able to explain, without notes
 
-1. **What did we find, in one sentence?** One route, visiting `L3_S32` but not `L3_S33`, fails at 13% to 18% against about 0.6% for the rest, covers only 15% to 19% of failures, and every feature set we tried learned only that.
+1. **What did we find, in one sentence?** One route, visiting `L3_S32` but not `L3_S33`, fails at 18% on train and 13% on valid (the rest: 0.63% and 0.25%) and covers only 15% to 19% of failures. The models on counts, summaries and timing learned little else; only the raw columns showed a weak extra signal.
 2. **Why is prevalence still low if one group fails at 18%?** That group is 0.6% of parts. The overall rate is a blend of a tiny high-risk group and a huge low-risk one.
 3. **What does "visit" mean here?** At least one non-empty measurement at the station. We cannot see a part that passed a station without being measured.
 4. **Why were the raw per-station mean, min and max a poor idea?** Columns have different units, so the max is dominated by the largest-scale column. Z-scoring each column with train statistics fixes the scale, but did not help.
 5. **Why are the standard deviations and means computed on train only?** Anything fitted on the whole data leaks the holdout into the features.
 6. **Why is absolute time not a timing feature?** Test is in the future; a model keyed on absolute time cannot carry over.
-7. **Why can you not rank the feature sets from the table?** One run each, 964 test failures, scores flip between valid and test (for example XGBoost with z summaries: 0.0052 on valid, 0.0135 on test). Differences like 0.0150 against 0.0161 are noise.
+7. **Why can you not rank the feature sets from the table?** One run each, 964 test failures, scores flip between valid and test (for example XGBoost with z summaries: 0.0052 on valid, 0.0135 on test). Differences like 0.0150 against 0.0161 are too small to tell apart here.
 8. **Why is a route a possible leakage risk?** If parts are sent to `L3_S32` after an earlier problem, the route is a symptom of the failure process, not an early warning. It is usable only if the prediction is made after that step.
 9. **What does feature importance (gain share) tell you, and what not?** Where the trees found most of their gain in one run. Not a cause, and the features are anonymized.
-10. **Why is "about 80% of failures not predicted" the key fact?** Outside the route the models rank at random, so the next features must aim there, not at more route work.
+10. **Why is "about 80% of failures not predicted" the key fact?** Outside the route most models rank at random and the raw columns only slightly better, so the next features must aim there, not at more route work.
 
 ## 5. To record and write
 
@@ -86,8 +86,8 @@ The route (train split first, then checked on valid; test not used):
 
 - Interview, explainer and practice runs (section 5).
 - Plan materials not ticked yet: the four XGBoost documentation pages.
-- Not tested: the categorical file, neighbour-in-time features (a leakage risk), other missing-value treatments for logistic regression, a purge gap at the split boundaries (week 6).
-- The route was found on train and confirmed on valid. Test has not been used for it, so its score is still untouched for this finding.
+- Not tested in week 3 (weeks 6 and 7 did the categorical file, the neighbour features and the purge gap): the categorical file, neighbour-in-time features (a leakage risk), other missing-value treatments for logistic regression, a purge gap at the split boundaries (week 6).
+- The route was found on train and confirmed on valid. Test was not used for it in week 3. Models with the flag were scored on test from week 4 on, and in the final test of week 8 the route failed at 8.6%.
 - Hours in the Google Sheet are yours to update. The plan dates were restarted on 10 Dec 2026, so week 3 starts on 24 Dec in the plan.
 
 ## 8. Rebuild from scratch

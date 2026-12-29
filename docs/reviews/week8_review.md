@@ -121,19 +121,19 @@ The last three rows were worked out after the result was seen. They describe the
 3. **Did the failure weight help?** Not for ranking. With the full weight, using 3% to 100% of the passes gives 0.087 to 0.093. Without a weight it gives 0.100 to 0.110.
 4. **Why was the method picked by the rule not used?** It ranks well but costs 89.9%. In block 2 it raised about 23,500 alerts where the old XGBoost model raised 1,079. The rule had no condition on cost. That was a gap in the rule.
 5. **How does Bayesian search differ from random search?** It starts with random settings (12 here), then uses the results so far to choose the next ones. The best random setting reached 0.1064, the best of all 40 reached 0.1118.
-6. **How did we limit overfitting to the validation folds?** A rule written before the run, a limited number of trials, time-ordered folds, a check that picks on blocks 1 and 2 and judges on 3 and 4 (the same trial wins), and no second search. The locked test then gave a much lower score (question 13), so these steps limit the problem but do not remove it.
+6. **How did we limit overfitting to the validation folds?** A rule written before the run, a limited number of trials, time-ordered folds, a check that picks on blocks 1 and 2 and judges on 3 and 4 (the same trial wins), and no second search. That check is weak, because the search had used all four blocks to propose the settings. The locked test then gave a much lower score (question 13), so these steps limit the problem but do not remove it.
 7. **Why are there two intervals, and which one do you trust?** Failures come in bursts, so parts close in time are not independent. Resampling single parts ignores this and gives an interval that is too narrow. Resampling whole periods is wider and more honest.
 8. **Why is PR-AUC 27% higher and the cost almost the same?** The cost depends only on which parts cross one threshold. Most of the caught failures are on the special route, and the old XGBoost model already caught nearly all of those (585 of 602, now 593).
 9. **Why does the XGBoost model miss about 4 of 5 failures?** Half of all failures (52%) are off the special route and not measured at S24. There the XGBoost model catches 3 of 1,836. In blocks 2 to 4, even labels from the same block help little, so these columns hold little more signal for this model.
 10. **Why does frequent retraining help?** Nearly all of the gain comes from one burst at S24 in block 1. A frozen model had not seen that pattern. In blocks 2 to 4 the gain is 9 more failures and 77 more false alarms. On the final test it gained nothing: 103 failures caught either way, with 18 more false alarms.
 11. **What do delayed labels do to it?** In block 1 the cost is 62.2% with the assumed delay of 4.49, 70.3% at 10, 75.6% at 40, and 77.1% with no retraining inside the block. Slow labels remove most of the benefit.
 12. **Why did the Kaggle score go up for one file and down for the other?** MCC does not know our costs. The cost rule flags nearly twice as many parts (6,505 against 3,396) because a miss costs 50 times a false alarm. Kaggle also mixes its parts in time with ours, so its score says little about later production.
-13. **Why is the final score so much lower than on the blocks?** Part of it is the period: the special route fails less often there (8.6% against 20.5%) and holds fewer of the failures, and the model finds almost nothing else. Part may be luck from choosing on the blocks. The test cannot separate the two.
-14. **Is the model better than a simple rule?** On cost, barely. Flagging the whole special route costs 91.2%, the model 90.9%. The logistic regression of week 2 also cost 90.9% on this period. The new model ranks better (PR-AUC 0.0301 against 0.0166).
+13. **Why is the final score so much lower than on the blocks?** Several things changed at once. The special route fails less often there (8.6% against 20.5%) and holds fewer of the failures. Off the route, station S24 gave 126 of the 722 catches in the blocks, but in the test only 2,664 parts with 12 failures were measured there, and none was caught. Part may also be luck from choosing on the blocks. The test cannot separate these. (S24 does not explain everything: on the rehearsal period it gave only 7 of 141 catches.)
+14. **Is the model better than a simple rule?** Not shown on cost: flagging the whole special route costs 91.2%, the model 90.9%, and the logistic regression of week 2 also 90.9%. PR-AUC is higher (0.0301 against 0.0166), but the logistic regression had less and older training data, and the difference was not tested. The interval of the new model starts at 0.0171, close to 0.0166.
 
 ## 5. To do and record (yours)
 
-- **Your own bootstrap (the plan's practice item):** resample parts, then blocks of time, and return an interval for PR-AUC and MCC. Write it before you read [src/research/bootstrap.py](../../src/research/bootstrap.py) and `time_block_interval` in [src/research/bootstrap.py](../../src/research/bootstrap.py), then compare.
+- **Your own bootstrap (the plan's practice item):** resample parts, then blocks of time, and return an interval for PR-AUC and MCC. Write it before you read [src/research/bootstrap.py](../../src/research/bootstrap.py) (`time_block_interval` is the version with blocks of time), then compare.
 - **Theory:** search with early stopping, bootstrap intervals, reading learning curves.
 - **Plan materials:** the Optuna page and the scikit-learn page on `learning_curve`. Tick them in the sheet when read.
 - **Mock interview 1 (45 minutes), recorded:** classification, imbalance, XGBoost, leakage.
@@ -155,7 +155,7 @@ The last three rows were worked out after the result was seen. They describe the
 - **Decision 1 (made 27 Dec 2026: yes):** run the final test for both the XGBoost model trained once and the XGBoost model retrained often. They answer different questions.
 - **Decision 2 (made 27 Dec 2026: yes):** also report the final score without the S38 columns, because nearly all records there are repeat records.
 - **Next:** your review of the model card and the case study (8.4).
-- **Edge of the search space:** four of the chosen settings lie at the edge of the ranges we searched, so better ones may exist outside. We did not search again, because more tries on the same blocks make lucky wins more likely.
+- **Edge of the search space:** five of the nine chosen settings lie at the edge of the ranges we searched (one of them is "no failure weight", a natural limit), so better ones may exist outside. We did not search again, because more tries on the same blocks make lucky wins more likely.
 - **The alert rule needs labels that keep arriving.** Without them, use 1.96% without the shift.
 - **The alert rule depends on the assumed cost ratio** of 1:50.
 - **The S24 band was read off the failures afterwards.** It explains block 1 and is not a feature or a rule.
@@ -176,8 +176,11 @@ uv run python scripts/experiments/s24_burst.py
 uv run python scripts/experiments/retraining_probe.py              # about 8 minutes
 uv run python scripts/experiments/retraining_checks.py             # after retraining_probe
 uv run python scripts/experiments/kaggle_submission_v3.py          # about 4 minutes; writes files, uploads nothing
-uv run python scripts/experiments/final_test.py                  # about 20 minutes; the rehearsal on valid
+# commit or restore the rewritten reports here: the next two scripts stop on uncommitted changes
+uv run python scripts/experiments/final_test.py                    # about 20 minutes; the rehearsal on valid
+# again: commit or restore the rewritten report
 uv run python src/train.py                                         # the model on all labelled parts (8.3b)
+uv run python src/registry.py promote part_failure_xgb/<version> --reason "rebuilt" --parts data/parquet/test_numeric.parquet data/parquet/test_categorical.parquet
 uv run python scripts/experiments/kaggle_submission_v4.py          # about a minute; uses the model in use
 uv run pytest
 ```

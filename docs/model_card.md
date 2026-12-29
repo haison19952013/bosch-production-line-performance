@@ -10,8 +10,8 @@
 |---|---|
 | Type | XGBoost, 3 × 277 trees of depth 4, averaged over three random seeds |
 | Input | One part: its measurements and codes from up to 50 stations, turned into 767 columns, most of them empty |
-| Output | Probability of failure, an alert (yes or no), and the stations that raised the score |
-| Alert rule | Probability of at least 1.96%, after shifting a batch to the recent failure rate |
+| Output | Probability of failure and an alert (yes or no). The web service also names the stations that raised the score |
+| Alert rule | Probability of at least 1.96%. For files, the batch is first shifted to the recent failure rate; the web service never shifts |
 | Trained on | 1,183,165 parts with 6,877 failures (0.58%) from the [Bosch Kaggle competition](https://www.kaggle.com/c/bosch-production-line-performance) of 2016 |
 | Speed | About 75 seconds to train, about 17 seconds to score a million parts, no graphics card |
 
@@ -39,7 +39,7 @@ The score comes from one locked test. The rules were [written down first](final_
 | MCC | **0.108** (0.075 to 0.144) | 0.213 |
 | Cost, where flagging nothing is 100% | **90.9%** (87.1% to 94.1%) | 80.8% |
 
-In brackets: 95% bootstrap intervals. **Expect the left column on new parts, not the right one:** the settings were chosen on the time blocks.
+In brackets: 95% bootstrap intervals. **Expect the left column on new parts, not the right one:** the settings were chosen on the time blocks. PR-AUC also depends on the failure rate, so the two columns are not directly comparable on that row. Between the four blocks it already ranged from 0.083 to 0.146.
 
 **The model in use has no score of its own.** After the test, the same recipe was trained again on all labelled parts, so no unseen labelled part is left. On Kaggle's hidden labels it reaches an MCC of 0.245 (private) and 0.237 (public) with a higher threshold. Kaggle mixes its parts in time with the training parts, which makes the task easier than predicting later production.
 
@@ -60,10 +60,10 @@ Final test, by group of parts:
 ## Known risks
 
 - **The process changes.** The failure rate was 0.73% in the first 60% of the parts, 0.31% in the next 20% and 0.41% in the last 20%. On the special route it fell from 20.5% in the time blocks to 8.6% in the test.
-- **Retraining often may help or do nothing.** It helped a lot during one burst of failures in the older parts (cost 75.0% instead of 84.4%). In the final test it made no difference.
+- **Retraining often may help or do nothing.** In a replay of older parts it lowered the cost from 84.4% to 75.0%. Most of that came from one burst of failures; without it, the cost fell from 87.9% to 84.9%. In the final test it made no difference.
 - **The alert rule needs recent results.** Without them, or with fewer than 10,000 parts in a batch, the scores are not shifted.
-- **Some records are copies.** 3.5% of the labelled records repeat an earlier record of the same part, probably after a retest. The model never uses the `Id`, but measurements at station L3_S38 mostly mark such second records. Leaving them out did not change the cost in the final test.
-- **The test period was not fully unseen.** Several early, weaker models were scored on it. No choice after 20 December 2026 used it.
+- **Some records are copies.** 3.5% of the labelled records repeat an earlier record of the same part, probably after a retest. The model never uses the `Id`, but measurements at station L3_S38 mostly mark such second records. Leaving them out did not change the cost in the final test. PR-AUC fell from 0.030 to 0.028 for the model trained once, which may be chance, and more clearly for the model retrained at every batch (0.031 to 0.026).
+- **The test period was not fully unseen.** Several early, weaker models were scored on it. Some decisions in the first weeks cited those scores; no choice after 20 December 2026 used them.
 - **Lost data can look normal.** If the data of some stations is not delivered, the parts look as if they had skipped them ([what the monitor cannot see](architecture.md#monitoring)).
 
 ## Before using it for real
