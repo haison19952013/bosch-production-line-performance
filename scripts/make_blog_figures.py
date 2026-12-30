@@ -1,4 +1,4 @@
-"""Figures for articles 1, 3 and 4 of the Bosch blog series.
+"""Figures for articles 1, 3, 4 and 5 of the Bosch blog series.
 
 Numbers come from PROGRESS.md and docs/results/.
 
@@ -137,5 +137,54 @@ ax.set_xlabel("Share of passing parts kept for training")
 ax.set_title("PR-AUC on validation, default XGBoost", loc="left", fontsize=12)
 fig.tight_layout()
 fig.savefig(OUT / "bosch4_passes_kept.png")
+plt.close(fig)
+# Figure 5 (article 5): effect of each feature family, removed from the full set and added to the
+# route columns. Numbers from docs/results/feature_ablation.md (valid split, 95% intervals).
+remove = {
+    "Path code": (0.0029, -0.0067, 0.0153),
+    "Measurements": (0.0025, -0.0046, 0.0100),
+    "Timing": (0.0019, -0.0050, 0.0099),
+    "Time per line": (0.0007, -0.0046, 0.0070),
+    "Route flag": (0.0006, -0.0049, 0.0069),
+    "Station counts": (-0.0018, -0.0116, 0.0073),
+    "Missing flags": (-0.0046, -0.0128, 0.0020),
+}
+add = {
+    "Path code": (-0.0019, -0.0096, 0.0043),
+    "Measurements": (-0.0087, -0.0197, 0.0048),
+    "Timing": (-0.0119, -0.0230, -0.0035),
+    "Time per line": (-0.0025, -0.0120, 0.0071),
+    "Missing flags": (-0.0037, -0.0104, 0.0027),
+}
+fig, axes = plt.subplots(1, 2, figsize=(8, 3.9), dpi=160, sharex=True, sharey=True)
+panels = (
+    ("In the full set of all seven", remove),
+    ("Added to route flag + station counts", add),
+)
+names = list(remove)
+for ax, (title, data) in zip(axes, panels, strict=True):
+    ax.axvline(0, color=MUTED, lw=1)
+    for y, name in enumerate(names):
+        if name not in data:
+            ax.text(0.001, y, "already in the base", va="center", color=MUTED, fontsize=9)
+            continue
+        mid, lo, hi = data[name]
+        color = BLUE if lo > 0 or hi < 0 else "#8d98a6"
+        ax.plot([lo, hi], [y, y], color=color, lw=2, solid_capstyle="round")
+        ax.plot(mid, y, marker="o", ms=8, color=color)
+    ax.set_title(title, loc="left", fontsize=11)
+    ax.set_xlim(-0.025, 0.018)
+    ax.set_xticks([-0.02, -0.01, 0, 0.01], ["−0.02", "−0.01", "0", "+0.01"])
+    ax.tick_params(length=0)
+    ax.grid(axis="x", color="#e6e9ee", lw=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right", "left", "bottom"):
+        ax.spines[side].set_visible(False)
+axes[0].set_yticks(range(len(names)), names)
+axes[0].invert_yaxis()
+axes[1].text(-0.0119, names.index("Timing") - 0.22, "−0.012", ha="center", va="bottom", color=INK)
+fig.supxlabel("Change in validation PR-AUC from having the family", color=MUTED, fontsize=11)
+fig.tight_layout()
+fig.savefig(OUT / "bosch5_feature_families.png")
 plt.close(fig)
 print("wrote", OUT)
